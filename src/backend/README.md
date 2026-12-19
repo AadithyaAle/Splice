@@ -47,3 +47,28 @@ The first run opens Google's consent window; afterwards it should log `ok` with 
 | `listDocs()` | `DocSummary[]` | Pinned first, then up to 25 most recently modified Docs/Sheets. `textSample` is the first ~300 chars of a Doc or the top rows of a Sheet. |
 | `readDoc(docId)` | `RawDocRead` | `raw` is the unchanged `documents.get` response; `revisionId` comes from it. |
 | `readSheet(docId)` | `RawDocRead` | `raw` holds `properties` + `sheets` (from `spreadsheets.get`) and `valueRanges` (from `values.batchGet`, every tab), unchanged. `revisionId` is the Drive file `version`. |
+
+## Write API (Phase 3)
+
+| Function | Returns | Notes |
+| --- | --- | --- |
+| `writeDoc(plan)` | `InsertResult` | One `batchUpdate`: insert `formattedText` at `insertIndex`, set the new paragraph's named style, create or drop bullets (an inherited list is kept so numbering continues), clear copied bold/italic/link, link the citation URL. Returns `conflict` if the doc's revision differs from `plan.baseRevisionId`. `insertedRange` is the exact inserted text. |
+| `writeSheet(plan)` | `InsertResult` | One `values.append` (RAW, so `=...` stays text) ordered by the live header row. `insertedRange.rowIndex` is the 1-based row number. `revisionAfter` is the Drive file version. |
+
+## Undo and storage (Phase 4)
+
+| Function | Notes |
+| --- | --- |
+| `undoLast()` | Reverts the newest insert. Docs: checks the revision is still the one right after the insert, then deletes exactly the inserted text (keeping the previous paragraph's style). Sheets: deletes the appended row if it is unchanged and still the last row. If the file was edited since, returns `conflict` and changes nothing. Returns `error` with "Nothing to undo." on an empty stack. |
+| `storage.setPin(docId, pinned)` | Returns the new pin list. |
+| `storage.getCitationToggle()` / `setCitationToggle(enabled)` | Remembered across sessions. |
+| `storage.getUndoStack()` | Newest first, last 20 kept. Writers record entries automatically. |
+
+## Testing checklist (real test Doc + Sheet)
+
+0. Until the message router is wired, the service worker must import the test hook: add `import "@backend/devConsole";` at the top of `src/frontend/background.ts` (P1's file; local only, don't commit). Rebuild, reload, and call everything below as `await splice.<name>(...)` in the service worker console.
+1. Run `await splice.getToken(true)` once to sign in.
+2. `listDocs()` shows your test Doc and Sheet with samples.
+3. `readDoc(id)` / `readSheet(id)` return `revisionId` and raw data.
+4. Build a `PlacementPlan` by hand (see `src/shared/mocks/placementPlan.json`, swap in the real `docId` and `baseRevisionId`) and call `writeDoc` / `writeSheet`. Check surrounding formatting is unchanged.
+5. `undoLast()` restores the exact previous state. Edit the doc after an insert and confirm undo returns `conflict` instead.
