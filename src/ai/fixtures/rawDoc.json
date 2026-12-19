@@ -1,0 +1,332 @@
+{
+ "docId": "doc_ml_notes",
+ "kind": "doc",
+ "revisionId": "rev_100",
+ "raw": {
+  "documentId": "doc_ml_notes",
+  "title": "ML research notes",
+  "revisionId": "rev_100",
+  "body": {
+   "content": [
+    {
+     "startIndex": 1,
+     "endIndex": 36,
+     "paragraph": {
+      "elements": [
+       {
+        "startIndex": 1,
+        "endIndex": 36,
+        "textRun": {
+         "content": "Notes I keep while reading papers.\n"
+        }
+       }
+      ],
+      "paragraphStyle": {
+       "namedStyleType": "NORMAL_TEXT"
+      }
+     }
+    },
+    {
+     "startIndex": 36,
+     "endIndex": 49,
+     "paragraph": {
+      "elements": [
+       {
+        "startIndex": 36,
+        "endIndex": 49,
+        "textRun": {
+         "content": "Transformers\n"
+        }
+       }
+      ],
+      "paragraphStyle": {
+       "namedStyleType": "HEADING_2"
+      }
+     }
+    },
+    {
+     "startIndex": 49,
+     "endIndex": 116,
+     "paragraph": {
+      "elements": [
+       {
+        "startIndex": 49,
+        "endIndex": 116,
+        "textRun": {
+         "content": "Attention is all you need introduced the transformer architecture.\n"
+        }
+       }
+      ],
+      "paragraphStyle": {
+       "namedStyleType": "NORMAL_TEXT"
+      },
+      "bullet": {
+       "listId": "lb",
+       "nestingLevel": 0
+      }
+     }
+    },
+    {
+     "startIndex": 116,
+     "endIndex": 175,
+     "paragraph": {
+      "elements": [
+       {
+        "startIndex": 116,
+        "endIndex": 175,
+        "textRun": {
+         "content": "Positional encodings give the model a sense of word order.\n"
+        }
+       }
+      ],
+      "paragraphStyle": {
+       "namedStyleType": "NORMAL_TEXT"
+      },
+      "bullet": {
+       "listId": "lb",
+       "nestingLevel": 0
+      }
+     }
+    },
+    {
+     "startIndex": 175,
+     "endIndex": 179,
+     "paragraph": {
+      "elements": [
+       {
+        "startIndex": 175,
+        "endIndex": 179,
+        "textRun": {
+         "content": "RAG\n"
+        }
+       }
+      ],
+      "paragraphStyle": {
+       "namedStyleType": "HEADING_2"
+      }
+     }
+    },
+    {
+     "startIndex": 179,
+     "endIndex": 290,
+     "paragraph": {
+      "elements": [
+       {
+        "startIndex": 179,
+        "endIndex": 290,
+        "textRun": {
+         "content": "Retrieval-augmented generation combines search with generation so answers are grounded in retrieved documents.\n"
+        }
+       }
+      ],
+      "paragraphStyle": {
+       "namedStyleType": "NORMAL_TEXT"
+      },
+      "bullet": {
+       "listId": "lb",
+       "nestingLevel": 0
+      }
+     }
+    },
+    {
+     "startIndex": 290,
+     "endIndex": 357,
+     "paragraph": {
+      "elements": [
+       {
+        "startIndex": 290,
+        "endIndex": 357,
+        "textRun": {
+         "content": "Chunk size matters: 300 to 500 tokens works well for most corpora.\n"
+        }
+       }
+      ],
+      "paragraphStyle": {
+       "namedStyleType": "NORMAL_TEXT"
+      },
+      "bullet": {
+       "listId": "lb",
+       "nestingLevel": 0
+      }
+     }
+    },
+    {
+     "startIndex": 357,
+     "endIndex": 368,
+     "paragraph": {
+      "elements": [
+       {
+        "startIndex": 357,
+        "endIndex": 368,
+        "textRun": {
+         "content": "Evaluation\n"
+        }
+       }
+      ],
+      "paragraphStyle": {
+       "namedStyleType": "HEADING_2"
+      }
+     }
+    },
+    {
+     "startIndex": 368,
+     "endIndex": 390,
+     "paragraph": {
+      "elements": [
+       {
+        "startIndex": 368,
+        "endIndex": 390,
+        "textRun": {
+         "content": "Steps for an eval run\n"
+        }
+       }
+      ],
+      "paragraphStyle": {
+       "namedStyleType": "HEADING_3"
+      }
+     }
+    },
+    {
+     "startIndex": 390,
+     "endIndex": 421,
+     "paragraph": {
+      "elements": [
+       {
+        "startIndex": 390,
+        "endIndex": 421,
+        "textRun": {
+         "content": "Build a held-out question set.\n"
+        }
+       }
+      ],
+      "paragraphStyle": {
+       "namedStyleType": "NORMAL_TEXT"
+      },
+      "bullet": {
+       "listId": "ln",
+       "nestingLevel": 0
+      }
+     }
+    },
+    {
+     "startIndex": 421,
+     "endIndex": 477,
+     "paragraph": {
+      "elements": [
+       {
+        "startIndex": 421,
+        "endIndex": 477,
+        "textRun": {
+         "content": "Score answers with an LLM judge and spot-check by hand.\n"
+        }
+       }
+      ],
+      "paragraphStyle": {
+       "namedStyleType": "NORMAL_TEXT"
+      },
+      "bullet": {
+       "listId": "ln",
+       "nestingLevel": 0
+      }
+     }
+    },
+    {
+     "startIndex": 477,
+     "endIndex": 537,
+     "table": {
+      "tableRows": [
+       {
+        "tableCells": [
+         {
+          "content": [
+           {
+            "paragraph": {
+             "elements": [
+              {
+               "textRun": {
+                "content": "Metric\n"
+               }
+              }
+             ]
+            }
+           }
+          ]
+         },
+         {
+          "content": [
+           {
+            "paragraph": {
+             "elements": [
+              {
+               "textRun": {
+                "content": "Target\n"
+               }
+              }
+             ]
+            }
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tableCells": [
+         {
+          "content": [
+           {
+            "paragraph": {
+             "elements": [
+              {
+               "textRun": {
+                "content": "Faithfulness\n"
+               }
+              }
+             ]
+            }
+           }
+          ]
+         },
+         {
+          "content": [
+           {
+            "paragraph": {
+             "elements": [
+              {
+               "textRun": {
+                "content": "0.9\n"
+               }
+              }
+             ]
+            }
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "lists": {
+   "lb": {
+    "listProperties": {
+     "nestingLevels": [
+      {
+       "glyphSymbol": "\u25cf"
+      }
+     ]
+    }
+   },
+   "ln": {
+    "listProperties": {
+     "nestingLevels": [
+      {
+       "glyphType": "DECIMAL"
+      }
+     ]
+    }
+   }
+  }
+ }
+}
