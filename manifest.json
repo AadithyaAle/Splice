@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Splice",
   "version": "0.1.0",
-  "description": "Highlight web text and splice it into the right spot of a Google Doc or Sheet.",
+  "description": "Send highlighted web text to the right spot in your Google Docs and Sheets, neatly formatted and previewed before it lands.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAlrl4FCPbpG8840Zhmg4DooH7Gu26MAFHH3D1na1Z7RPWyxtBqk00RGtpvSBrW1zKf3CP30jqzOFBafNib1TeOb1BO80PstYlPqnRmUTqHfNWlp2uxGOydabKb/OAx4wU2e6t9gjSTK+UtW9kwGVMpqIiUIYuDWuytfTAePBn8LSDYK4/T62E563HtPBrxpZuTYdGVMjt1i8xgVG8SQWo0iQOYiNgCXvQd+RROL+2dtAbFvq142FRlw2EZHyRiyxEncYtnbY1u59JrNfQw905TxBX+XIUk1Mg7MgLApwZS8jKRlF3BDkrRm8JOsVwZg9IC7kN0xBsTh3lyW06z9Wf0wIDAQAB",
   "permissions": [
     "sidePanel",

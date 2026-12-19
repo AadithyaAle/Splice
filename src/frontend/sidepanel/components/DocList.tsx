@@ -29,6 +29,7 @@ export default function DocList({ docs, onPick, onTogglePin }: { docs: RankedDoc
                 <span className="truncate">{d.reason}</span>
               </span>
             </button>
+            <a href={d.url} target="_blank" rel="noreferrer" title={`Open ${d.title} in a new tab`} aria-label={`Open ${d.title} in a new tab`} className="shrink-0 rounded p-1 text-gray-400 hover:text-blue-700" data-testid={`open-${d.docId}`}>↗</a>
             <button
               type="button"
               onClick={() => onTogglePin(d)}
