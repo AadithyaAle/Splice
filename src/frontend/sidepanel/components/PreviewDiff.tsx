@@ -18,9 +18,10 @@ type Props = {
   onApprove: (plan: PlacementPlan) => void;
   onUndo: () => void;
   onBack: () => void;
+  docUrl?: string;
 };
 
-export default function PreviewDiff({ plan, doc, mode, busy, onApprove, onUndo, onBack }: Props) {
+export default function PreviewDiff({ plan, doc, mode, busy, onApprove, onUndo, onBack, docUrl }: Props) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(plan);
   useEffect(() => setDraft(plan), [plan]);
@@ -30,7 +31,10 @@ export default function PreviewDiff({ plan, doc, mode, busy, onApprove, onUndo, 
     <section className="space-y-3" data-testid="preview-diff">
       <div className="flex items-baseline justify-between gap-2">
         <h2 className="truncate font-medium text-gray-900">{doc.title}</h2>
-        {mode === "preview" && <button type="button" onClick={onBack} className="text-xs text-blue-700 hover:underline" data-testid="back">Change doc</button>}
+        <span className="flex shrink-0 gap-3 text-xs">
+          {docUrl && <a href={docUrl} target="_blank" rel="noreferrer" className="text-blue-700 hover:underline" data-testid="open-doc">Open {doc.kind === "sheet" ? "sheet" : "doc"} ↗</a>}
+          {mode === "preview" && <button type="button" onClick={onBack} className="text-blue-700 hover:underline" data-testid="back">Change doc</button>}
+        </span>
       </div>
       <p className="text-xs text-gray-500">{plan.reason}</p>
 

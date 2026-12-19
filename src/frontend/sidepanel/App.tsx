@@ -12,6 +12,36 @@ import DuplicateAlert from "./components/DuplicateAlert";
 import PreviewDiff from "./components/PreviewDiff";
 import StatusToast, { type Toast } from "./components/StatusToast";
 
+const isMac = typeof navigator !== "undefined" && /Mac/i.test(navigator.platform);
+const KEYS = { capture: isMac ? ["⌘", "Shift", "S"] : ["Ctrl", "Shift", "S"], undo: isMac ? ["⌘", "Shift", "U"] : ["Alt", "Shift", "U"] };
+
+function Keys({ keys }: { keys: string[] }) {
+  return <span className="whitespace-nowrap">{keys.map((k, i) => <span key={k}>{i > 0 && "+"}<kbd className="rounded border border-gray-300 bg-white px-1 font-sans text-xs shadow-sm">{k}</kbd></span>)}</span>;
+}
+
+/** Opens a Doc or Sheet in a new tab. Returns false if Chrome refused. */
+async function openDoc(url: string): Promise<boolean> {
+  try { await chrome.tabs.create({ url, active: true }); return true; }
+  catch { return false; }
+}
+
+function Welcome() {
+  return (
+    <section className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm" data-testid="idle">
+      <h2 className="text-lg font-semibold text-gray-900">Your research, filed where it belongs.</h2>
+      <p className="mt-1 text-gray-600">
+        Splice moves the good bits of the web into your Google Docs and Sheets, in the right section and in the right format. No tab juggling, no hunting for the right heading.
+      </p>
+      <ol className="mt-4 space-y-3">
+        <li className="flex gap-3"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-600 text-xs font-semibold text-white">1</span><span><strong>Highlight</strong> anything worth keeping on a web page.</span></li>
+        <li className="flex gap-3"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-600 text-xs font-semibold text-white">2</span><span><strong>Press</strong> <Keys keys={KEYS.capture} />. Splice suggests the Doc or Sheet it fits best.</span></li>
+        <li className="flex gap-3"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-600 text-xs font-semibold text-white">3</span><span><strong>Preview, approve</strong>, and see it in your doc. Second thoughts? <Keys keys={KEYS.undo} /> takes it back.</span></li>
+      </ol>
+      <p className="mt-4 border-t border-gray-100 pt-3 text-xs text-gray-500">Copy and paste can finally take the day off.</p>
+    </section>
+  );
+}
+
 export type FlowState = "idle" | "captured" | "choosing" | "preview" | "inserted" | "undone" | "loading" | "error";
 
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -26,6 +56,7 @@ export default function App() {
   const [parsed, setParsed] = useState<ParsedDoc | null>(null);
   const [duplicate, setDuplicate] = useState<DuplicateResult | null>(null);
   const [plan, setPlan] = useState<PlacementPlan | null>(null);
+  const [picked, setPicked] = useState<RankedDoc | null>(null);
   const [citationOn, setCitationOn] = useState(true);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<Toast | null>(null);
@@ -76,6 +107,7 @@ export default function App() {
       const doc = await send("PARSE_DOC", { docId: d.docId });
       if (my !== run.current) return;
       setParsed(doc);
+      setPicked(d);
       loading("Checking for duplicates and finding the right spot…");
       const [dup, p] = await Promise.all([
         send("CHECK_DUPLICATE", { snippet, doc }),
@@ -123,7 +155,11 @@ export default function App() {
     setBusy(true);
     try {
       const r = await send("INSERT", { plan: p });
-      if (r.status === "inserted") { setPlan(p); setState("inserted"); showToast("success", "Inserted. Press Undo to take it back."); }
+      if (r.status === "inserted") {
+        setPlan(p); setState("inserted");
+        const opened = picked ? await openDoc(picked.url) : false;
+        showToast("success", opened ? "Inserted. Opened the doc in a new tab so you can see it." : "Inserted. Press Undo to take it back.");
+      }
       else showToast(r.status === "conflict" ? "warning" : "error", r.message ?? `Insert ${r.status}.`);
     } catch (e) {
       showToast("error", `Insert failed. ${errMsg(e)}`);
@@ -164,12 +200,13 @@ export default function App() {
 
       <div className="space-y-3">
         {state === "idle" && (
-          <section className="rounded-lg border border-dashed border-gray-300 p-4 text-center text-gray-600" data-testid="idle">
-            {capture && !capture.ok
-              ? <p className="text-red-700" data-testid="capture-error">{capture.message}</p>
-              : <p>Highlight text on any page and press <kbd className="rounded border bg-white px-1">Ctrl+Shift+S</kbd>.</p>}
-            {MOCK_MODE && <button type="button" onClick={useSample} className="mt-3 text-blue-700 hover:underline" data-testid="use-sample">Use sample snippet</button>}
-          </section>
+          <>
+            {capture && !capture.ok && (
+              <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-red-800" data-testid="capture-error">{capture.message}</p>
+            )}
+            <Welcome />
+            {MOCK_MODE && <button type="button" onClick={useSample} className="text-blue-700 hover:underline" data-testid="use-sample">Use sample snippet</button>}
+          </>
         )}
 
         {snippet && state !== "idle" && <SnippetCard snippet={snippet} truncated={capture?.ok && capture.truncated} />}
@@ -194,7 +231,7 @@ export default function App() {
         )}
 
         {(state === "preview" || state === "inserted") && !duplicate && parsed && plan && (
-          <PreviewDiff plan={plan} doc={parsed} mode={state} busy={busy} onApprove={approve} onUndo={undo} onBack={backToDocs} />
+          <PreviewDiff plan={plan} doc={parsed} mode={state} busy={busy} onApprove={approve} onUndo={undo} onBack={backToDocs} docUrl={picked?.url} />
         )}
 
         {state === "undone" && (
