@@ -1,0 +1,7 @@
+[
+  { "id": "s_rag", "text": "Retrieval-augmented generation grounds model answers in retrieved documents, which reduces hallucinations on knowledge-heavy tasks.", "pageUrl": "https://example.com/rag", "pageTitle": "What is RAG?", "capturedAt": "2026-12-19T20:00:00Z" },
+  { "id": "s_hnsw", "text": "HNSW builds a layered graph so approximate nearest neighbour search over embeddings runs in logarithmic time.", "pageUrl": "https://example.com/hnsw", "pageTitle": "HNSW explained", "capturedAt": "2026-12-19T20:00:00Z" },
+  { "id": "s_kyoto", "text": "Fushimi Inari in Kyoto is best visited at dawn before the crowds; the full hike takes about two hours.", "pageUrl": "https://example.com/kyoto", "pageTitle": "Kyoto temples guide", "capturedAt": "2026-12-19T20:00:00Z" },
+  { "id": "s_book", "text": "The Pragmatic Programmer by David Thomas and Andrew Hunt, a classic on software craftsmanship.", "pageUrl": "https://example.com/book", "pageTitle": "Books every developer should read", "capturedAt": "2026-12-19T20:00:00Z" },
+  { "id": "s_ramen", "text": "Simmer pork bones for twelve hours for a creamy tonkotsu ramen broth.", "pageUrl": "https://example.com/ramen", "pageTitle": "Tonkotsu ramen at home", "capturedAt": "2026-12-19T20:00:00Z" }
+]
