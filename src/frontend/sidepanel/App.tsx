@@ -13,10 +13,25 @@ import PreviewDiff from "./components/PreviewDiff";
 import StatusToast, { type Toast } from "./components/StatusToast";
 
 const isMac = typeof navigator !== "undefined" && /Mac/i.test(navigator.platform);
-const KEYS = { capture: isMac ? ["⌘", "Shift", "S"] : ["Ctrl", "Shift", "S"], undo: isMac ? ["⌘", "Shift", "U"] : ["Alt", "Shift", "U"] };
+const DEFAULT_KEYS = { capture: isMac ? "⌘+Shift+S" : "Ctrl+Shift+S", undo: isMac ? "⌘+Shift+U" : "Alt+Shift+U" };
 
-function Keys({ keys }: { keys: string[] }) {
-  return <span className="whitespace-nowrap">{keys.map((k, i) => <span key={k}>{i > 0 && "+"}<kbd className="rounded border border-gray-300 bg-white px-1 font-sans text-xs shadow-sm">{k}</kbd></span>)}</span>;
+function Keys({ combo }: { combo: string }) {
+  // Chrome reports e.g. "Ctrl+Shift+S" or "⇧⌘S"; split on + when present.
+  const keys = combo.includes("+") ? combo.split("+") : [combo];
+  return <span className="whitespace-nowrap">{keys.map((k, i) => <span key={i}>{i > 0 && "+"}<kbd className="rounded border border-gray-300 bg-white px-1 font-sans text-xs shadow-sm">{k}</kbd></span>)}</span>;
+}
+
+/** The shortcuts Chrome actually assigned. Empty string = not assigned (a conflict). */
+function useShortcuts() {
+  const [keys, setKeys] = useState<{ capture: string | null; undo: string | null }>({ capture: null, undo: null });
+  useEffect(() => {
+    if (MOCK_MODE && !chrome.commands) { setKeys(DEFAULT_KEYS); return; }
+    chrome.commands.getAll().then((cmds) => {
+      const get = (n: string) => cmds.find((c) => c.name === n)?.shortcut ?? "";
+      setKeys({ capture: get("capture-selection"), undo: get("undo-last-insert") });
+    }).catch(() => setKeys(DEFAULT_KEYS));
+  }, []);
+  return keys;
 }
 
 /** Opens a Doc or Sheet in a new tab. Returns false if Chrome refused. */
@@ -26,16 +41,25 @@ async function openDoc(url: string): Promise<boolean> {
 }
 
 function Welcome() {
+  const keys = useShortcuts();
+  const missing = keys.capture === "";
   return (
     <section className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm" data-testid="idle">
       <h2 className="text-lg font-semibold text-gray-900">Your research, filed where it belongs.</h2>
       <p className="mt-1 text-gray-600">
         Splice moves the good bits of the web into your Google Docs and Sheets, in the right section and in the right format. No tab juggling, no hunting for the right heading.
       </p>
+      {missing && (
+        <div role="alert" className="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-900" data-testid="shortcut-missing">
+          <p className="font-medium">The capture shortcut isn't set.</p>
+          <p className="mt-1 text-sm">Chrome didn't assign it, usually because another extension already uses that key. Pick a shortcut for "Send highlighted text to Splice", or right-click selected text and choose <strong>Send to Splice</strong>.</p>
+          <button type="button" onClick={() => chrome.tabs.create({ url: "chrome://extensions/shortcuts" })} className="mt-2 rounded bg-amber-600 px-3 py-1 text-sm font-medium text-white hover:bg-amber-700" data-testid="open-shortcuts">Set shortcut</button>
+        </div>
+      )}
       <ol className="mt-4 space-y-3">
         <li className="flex gap-3"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-600 text-xs font-semibold text-white">1</span><span><strong>Highlight</strong> anything worth keeping on a web page.</span></li>
-        <li className="flex gap-3"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-600 text-xs font-semibold text-white">2</span><span><strong>Press</strong> <Keys keys={KEYS.capture} />. Splice suggests the Doc or Sheet it fits best.</span></li>
-        <li className="flex gap-3"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-600 text-xs font-semibold text-white">3</span><span><strong>Preview, approve</strong>, and see it in your doc. Second thoughts? <Keys keys={KEYS.undo} /> takes it back.</span></li>
+        <li className="flex gap-3"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-600 text-xs font-semibold text-white">2</span><span><strong>Press</strong> {keys.capture ? <Keys combo={keys.capture} /> : "your shortcut"}, or right-click and choose <strong>Send to Splice</strong>. Splice suggests the Doc or Sheet it fits best.</span></li>
+        <li className="flex gap-3"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-600 text-xs font-semibold text-white">3</span><span><strong>Preview, approve</strong>, and see it in your doc.{keys.undo ? <> Second thoughts? <Keys combo={keys.undo} /> takes it back.</> : null}</span></li>
       </ol>
       <p className="mt-4 border-t border-gray-100 pt-3 text-xs text-gray-500">Copy and paste can finally take the day off.</p>
     </section>

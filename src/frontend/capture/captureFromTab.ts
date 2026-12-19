@@ -23,10 +23,27 @@ export function isRestrictedUrl(url: string | undefined): boolean {
 
 const now = () => new Date().toISOString();
 
-export async function captureFromTab(tab: chrome.tabs.Tab | undefined): Promise<CaptureState> {
+/**
+ * fallbackText: the selection Chrome already gave us (context menu). Used when the page
+ * can't be scripted, so right-click capture still works there.
+ */
+export async function captureFromTab(tab: chrome.tabs.Tab | undefined, fallbackText?: string): Promise<CaptureState> {
+  const fromFallback = (): CaptureState | null => {
+    const text = fallbackText?.trim();
+    if (!text) return null;
+    return {
+      ok: true,
+      snippet: { id: crypto.randomUUID(), text: text.slice(0, LIMITS.MAX_SNIPPET_CHARS), pageUrl: tab?.url ?? "", pageTitle: tab?.title ?? "", capturedAt: now() },
+      truncated: text.length > LIMITS.MAX_SNIPPET_CHARS,
+      at: now(),
+    };
+  };
+
   if (!tab?.id) return { ok: false, code: "no-tab", message: "No active tab to capture from.", at: now() };
 
   if (isRestrictedUrl(tab.url)) {
+    const fb = fromFallback();
+    if (fb) return fb;
     return {
       ok: false,
       code: "restricted-page",
@@ -39,12 +56,16 @@ export async function captureFromTab(tab: chrome.tabs.Tab | undefined): Promise<
     const [res] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: captureSelection });
     const snippet = res?.result ?? null;
     if (!snippet) {
+      const fb = fromFallback();
+      if (fb) return fb;
       return { ok: false, code: "empty-selection", message: "Highlight some text first, then press the hotkey.", at: now() };
     }
     const truncated = snippet.text.length > LIMITS.MAX_SNIPPET_CHARS;
     if (truncated) snippet.text = snippet.text.slice(0, LIMITS.MAX_SNIPPET_CHARS);
     return { ok: true, snippet, truncated, at: now() };
   } catch (err) {
+    const fb = fromFallback();
+    if (fb) return fb;
     const msg = String((err as Error)?.message ?? err);
     // Pages Chrome blocks (PDF viewer, other extensions, file:// without access) land here.
     if (/cannot access|cannot be scripted|extensions gallery|permission/i.test(msg)) {
