@@ -8,12 +8,15 @@ import { ApiError, GoogleGenAI, ThinkingLevel } from "@google/genai";
 import { LIMITS } from "@shared/constants";
 
 /**
- * Defaults used when neither configureGemini() nor .env names a model.
- * Flash-Lite is Google's cheapest current text model and fits the free tier.
- * When the "Helium" model ships with a public ID, set VITE_GEMINI_MODEL to it; no code change needed.
+ * Free-tier models only (Arini, 2026-12-19: every model we use must be on the Gemini API free tier).
+ * DEFAULT_MODEL is the team's choice. FALLBACK_MODEL and the embedding model are listed as
+ * "Free of charge" on https://ai.google.dev/gemini-api/docs/pricing. If DEFAULT_MODEL is not
+ * found (404), generateJson retries the call on FALLBACK_MODEL.
  */
-export const DEFAULT_MODEL = "gemini-3.5-flash-lite";
+export const DEFAULT_MODEL = "gemini-helium";
+export const FALLBACK_MODEL = "gemini-3.1-flash-lite";
 export const DEFAULT_EMBEDDING_MODEL = "gemini-embedding-001";
+export const FREE_TIER_MODELS: readonly string[] = [DEFAULT_MODEL, FALLBACK_MODEL, DEFAULT_EMBEDDING_MODEL];
 
 export interface GeminiConfig {
   apiKey?: string;
@@ -28,6 +31,13 @@ let config: Required<GeminiConfig> = {
   embeddingModel: env.VITE_GEMINI_EMBEDDING_MODEL || DEFAULT_EMBEDDING_MODEL,
 };
 let client: GoogleGenAI | null = null;
+warnIfNotFreeTier();
+
+function warnIfNotFreeTier(): void {
+  for (const m of [config.model, config.embeddingModel]) {
+    if (!FREE_TIER_MODELS.includes(m)) console.warn(`[splice/ai] ${m} is not on the free-tier list in geminiClient.ts`);
+  }
+}
 
 /** Override any config value at runtime. Resets the cached SDK client. */
 export function configureGemini(next: GeminiConfig): void {
@@ -37,6 +47,7 @@ export function configureGemini(next: GeminiConfig): void {
     embeddingModel: next.embeddingModel || config.embeddingModel,
   };
   client = null;
+  warnIfNotFreeTier();
 }
 
 export function getGeminiConfig(): Readonly<Omit<Required<GeminiConfig>, "apiKey">> & { hasApiKey: boolean } {
@@ -133,9 +144,10 @@ const THINKING = {
 } as const;
 
 async function callModel<T>(prompt: string, schema: JsonSchema, opts: GenerateJsonOptions<T>): Promise<string> {
-  const request = () =>
+  const model = opts.model ?? config.model;
+  const request = (m: string) => () =>
     getClient().models.generateContent({
-      model: opts.model ?? config.model,
+      model: m,
       contents: prompt,
       config: {
         systemInstruction: opts.system,
@@ -146,7 +158,15 @@ async function callModel<T>(prompt: string, schema: JsonSchema, opts: GenerateJs
       },
     });
 
-  const response = await withTransientRetry(request);
+  let response;
+  try {
+    response = await withTransientRetry(request(model));
+  } catch (err) {
+    const notFound = err instanceof GeminiError && err.details instanceof ApiError && err.details.status === 404;
+    if (!notFound || model === FALLBACK_MODEL) throw err;
+    console.warn(`[splice/ai] ${model} not found, using ${FALLBACK_MODEL}`);
+    response = await withTransientRetry(request(FALLBACK_MODEL));
+  }
   const text = response.text;
   if (!text) {
     const reason = response.promptFeedback?.blockReason ?? response.candidates?.[0]?.finishReason ?? "empty response";
