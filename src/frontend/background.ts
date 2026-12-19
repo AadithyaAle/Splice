@@ -5,7 +5,7 @@ import type { InsertResult, MessageResponse } from "@shared/types";
 import { captureFromTab } from "./capture/captureFromTab";
 import { writeLastCapture } from "./capture/captureState";
 import { writeLastUndo } from "./capture/undoState";
-import { isRoutable, route } from "./router";
+import { friendlyError, isRoutable, route } from "./router";
 
 chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(console.error);
 
@@ -21,7 +21,7 @@ async function runUndoHotkey() {
   try {
     result = await route(Actions.UNDO_LAST, {});
   } catch (e) {
-    result = { status: "error", docId: "", planId: "", revisionBefore: "", message: e instanceof Error ? e.message : String(e) };
+    result = { status: "error", docId: "", planId: "", revisionBefore: "", message: friendlyError(e) };
   }
   await writeLastUndo(result);
   const ok = result.status === "reverted";
@@ -46,7 +46,7 @@ chrome.commands.onCommand.addListener((command, tab) => {
 
 chrome.runtime.onMessage.addListener((message: BusMessage, _sender, sendResponse) => {
   const reply = (r: MessageResponse) => sendResponse(r);
-  const fail = (e: unknown) => reply({ requestId: message.requestId, ok: false, error: e instanceof Error ? e.message : String(e) });
+  const fail = (e: unknown) => reply({ requestId: message.requestId, ok: false, error: friendlyError(e) });
 
   if (message?.action === Actions.CAPTURE_SNIPPET) {
     (async () => {

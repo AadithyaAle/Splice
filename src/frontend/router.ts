@@ -34,21 +34,46 @@ async function kindOf(docId: string): Promise<DocKind> {
   return kinds[docId] ?? "doc";
 }
 
+// Google calls in the backend never open the sign-in window themselves. Requests reach the
+// router only from a user action (capture hotkey, a click), so on AuthError we show Google's
+// sign-in once and retry.
+function withSignIn<Req, Res>(fn: (req: Req) => Promise<Res>): (req: Req) => Promise<Res> {
+  return async (req) => {
+    try {
+      return await fn(req);
+    } catch (e) {
+      if (!(e instanceof backend.AuthError)) throw e;
+      await backend.getToken(true);
+      return fn(req);
+    }
+  };
+}
+
+/** Turns known errors into messages a user can act on. */
+export function friendlyError(e: unknown): string {
+  const msg = e instanceof Error ? e.message : String(e);
+  if (e instanceof backend.AuthError) return `Couldn't sign in to Google (${msg}). Click Try again to sign in.`;
+  if (/API key is not set/i.test(msg)) return "The Gemini API key is missing. Add VITE_GEMINI_API_KEY to .env and rebuild the extension.";
+  if (e instanceof backend.GoogleApiError && e.status === 403) return `Google refused access to this file (${msg}).`;
+  if (e instanceof backend.GoogleApiError && e.status === 404) return "That file wasn't found. It may have been deleted or you lost access.";
+  return msg;
+}
+
 const real: Handlers = {
-  LIST_DOCS: async () => {
+  LIST_DOCS: withSignIn(async () => {
     const docs = await backend.listDocs();
     await rememberKinds(docs);
     return docs;
-  },
+  }),
   RANK_DOCS: ({ snippet, docs }) => ai.rankDocs(snippet, docs),
-  PARSE_DOC: async ({ docId }) => {
+  PARSE_DOC: withSignIn(async ({ docId }) => {
     const raw = (await kindOf(docId)) === "sheet" ? await backend.readSheet(docId) : await backend.readDoc(docId);
     return ai.parseDoc(raw);
-  },
+  }),
   CHECK_DUPLICATE: ({ snippet, doc }) => ai.checkDuplicate(snippet, doc),
   PLAN_PLACEMENT: ({ snippet, doc, includeCitation }) => ai.planPlacement(snippet, doc, includeCitation),
-  INSERT: ({ plan }) => (plan.kind === "sheet" ? backend.writeSheet(plan) : backend.writeDoc(plan)),
-  UNDO_LAST: () => backend.undoLast(),
+  INSERT: withSignIn(({ plan }) => (plan.kind === "sheet" ? backend.writeSheet(plan) : backend.writeDoc(plan))),
+  UNDO_LAST: withSignIn(() => backend.undoLast()),
   GET_PINS: () => storage.getPins(),
   SET_PIN: ({ docId, pinned }) => need(storage.setPin, "setPin")(docId, pinned),
   GET_CITATION_TOGGLE: () => storage.getCitationToggle(),
