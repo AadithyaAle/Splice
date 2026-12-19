@@ -1,26 +1,218 @@
 // P1: flow state. idle → captured → choosing doc → preview → inserted → undone (+ loading, error).
-import { useEffect, useState } from "react";
-import { onCaptureChange, readLastCapture, type CaptureState } from "../capture/captureState";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { MOCK_MODE } from "@shared/constants";
+import type { CapturedSnippet, DuplicateResult, ParsedDoc, PlacementPlan, RankedDoc } from "@shared/types";
+import { onCaptureChange, readLastCapture, writeLastCapture, type CaptureState } from "../capture/captureState";
+import { onUndoNotice } from "../capture/undoState";
+import { useMessageBus } from "./hooks/useMessageBus";
+import SnippetCard from "./components/SnippetCard";
+import CitationToggle from "./components/CitationToggle";
+import DocList from "./components/DocList";
+import DuplicateAlert from "./components/DuplicateAlert";
+import PreviewDiff from "./components/PreviewDiff";
+import StatusToast, { type Toast } from "./components/StatusToast";
 
 export type FlowState = "idle" | "captured" | "choosing" | "preview" | "inserted" | "undone" | "loading" | "error";
 
-export default function App() {
-  // TODO(P1, phase 3): replace with SnippetCard, DocList, PreviewDiff, CitationToggle, DuplicateAlert, StatusToast.
-  const [capture, setCapture] = useState<CaptureState | null>(null);
+const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
+export default function App() {
+  const { send } = useMessageBus();
+  const [state, setState] = useState<FlowState>("idle");
+  const [loadingText, setLoadingText] = useState("");
+  const [error, setError] = useState<{ text: string; retry?: () => void } | null>(null);
+  const [capture, setCapture] = useState<CaptureState | null>(null);
+  const [docs, setDocs] = useState<RankedDoc[]>([]);
+  const [parsed, setParsed] = useState<ParsedDoc | null>(null);
+  const [duplicate, setDuplicate] = useState<DuplicateResult | null>(null);
+  const [plan, setPlan] = useState<PlacementPlan | null>(null);
+  const [citationOn, setCitationOn] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [toast, setToast] = useState<Toast | null>(null);
+  const run = useRef(0); // ignores results from a flow the user has since replaced
+
+  const snippet: CapturedSnippet | null = capture?.ok ? capture.snippet : null;
+  const showToast = useCallback((kind: Toast["kind"], text: string) => setToast({ kind, text, id: Date.now() }), []);
+  const dismissToast = useCallback(() => setToast(null), []);
+
+  const fail = (text: string, retry?: () => void) => { setError({ text, retry }); setState("error"); };
+  const loading = (text: string) => { setLoadingText(text); setState("loading"); };
+
+  // Capture arrives from the service worker through chrome.storage.session.
   useEffect(() => {
     readLastCapture().then(setCapture).catch(console.error);
+    send("GET_CITATION_TOGGLE", {}).then(setCitationOn).catch(() => {});
     return onCaptureChange(setCapture);
-  }, []);
+  }, [send]);
 
-  if (!capture) return <main className="p-4 text-sm">Splice: highlight text and press the hotkey.</main>;
-  if (!capture.ok)
-    return <main className="p-4 text-sm text-red-700" data-testid="capture-error">{capture.message}</main>;
+  const loadDocs = useCallback(async (s: CapturedSnippet) => {
+    const my = ++run.current;
+    setState("captured");
+    setLoadingText("Finding the best Docs and Sheets…");
+    try {
+      const list = await send("LIST_DOCS", {});
+      const ranked = await send("RANK_DOCS", { snippet: s, docs: list });
+      if (my !== run.current) return;
+      setDocs(ranked);
+      setState("choosing");
+    } catch (e) {
+      if (my === run.current) fail(`Couldn't load your Docs and Sheets. ${errMsg(e)}`, () => loadDocs(s));
+    }
+  }, [send]);
+
+  // New capture → reset the flow and start ranking.
+  useEffect(() => {
+    setPlan(null); setParsed(null); setDuplicate(null); setError(null);
+    if (!capture) { setState("idle"); return; }
+    if (!capture.ok) { run.current++; setState("idle"); return; }
+    void loadDocs(capture.snippet);
+  }, [capture, loadDocs]);
+
+  const pickDoc = async (d: RankedDoc) => {
+    if (!snippet) return;
+    const my = ++run.current;
+    try {
+      loading(`Reading “${d.title}”…`);
+      const doc = await send("PARSE_DOC", { docId: d.docId });
+      if (my !== run.current) return;
+      setParsed(doc);
+      loading("Checking for duplicates and finding the right spot…");
+      const [dup, p] = await Promise.all([
+        send("CHECK_DUPLICATE", { snippet, doc }),
+        send("PLAN_PLACEMENT", { snippet, doc, includeCitation: citationOn }),
+      ]);
+      if (my !== run.current) return;
+      setDuplicate(dup.isDuplicate ? dup : null);
+      setPlan(p);
+      setState("preview");
+    } catch (e) {
+      if (my === run.current) fail(`Couldn't prepare the preview. ${errMsg(e)}`, () => pickDoc(d));
+    }
+  };
+
+  const togglePin = async (d: RankedDoc) => {
+    const next = !d.pinned;
+    setDocs((all) => all.map((x) => (x.docId === d.docId ? { ...x, pinned: next } : x)));
+    try {
+      const pins = await send("SET_PIN", { docId: d.docId, pinned: next });
+      setDocs((all) => all.map((x) => ({ ...x, pinned: pins.includes(x.docId) })));
+    } catch (e) {
+      setDocs((all) => all.map((x) => (x.docId === d.docId ? { ...x, pinned: d.pinned } : x)));
+      showToast("error", `Couldn't update the pin. ${errMsg(e)}`);
+    }
+  };
+
+  const changeCitation = async (enabled: boolean) => {
+    setCitationOn(enabled);
+    send("SET_CITATION_TOGGLE", { enabled })
+      .catch((e) => showToast("error", `Couldn't save the citation setting. ${errMsg(e)}`));
+    // The citation is baked into the plan's text by the AI, so ask for a fresh plan.
+    if (plan && snippet && parsed && state === "preview") {
+      const my = ++run.current;
+      setBusy(true);
+      try {
+        const p = await send("PLAN_PLACEMENT", { snippet, doc: parsed, includeCitation: enabled });
+        if (my === run.current) setPlan(p);
+      } catch (e) {
+        if (my === run.current) { setCitationOn(!enabled); showToast("error", `Couldn't update the preview. ${errMsg(e)}`); }
+      } finally { if (my === run.current) setBusy(false); }
+    }
+  };
+
+  const approve = async (p: PlacementPlan) => {
+    setBusy(true);
+    try {
+      const r = await send("INSERT", { plan: p });
+      if (r.status === "inserted") { setPlan(p); setState("inserted"); showToast("success", "Inserted. Press Undo to take it back."); }
+      else showToast(r.status === "conflict" ? "warning" : "error", r.message ?? `Insert ${r.status}.`);
+    } catch (e) {
+      showToast("error", `Insert failed. ${errMsg(e)}`);
+    } finally { setBusy(false); }
+  };
+
+  const undo = async () => {
+    setBusy(true);
+    try {
+      const r = await send("UNDO_LAST", {});
+      if (r.status === "reverted") { setState("undone"); showToast("undo", "Insert undone."); }
+      else showToast(r.status === "conflict" ? "warning" : "error", r.message ?? `Undo ${r.status}.`);
+    } catch (e) {
+      showToast("error", `Undo failed. ${errMsg(e)}`);
+    } finally { setBusy(false); }
+  };
+
+  // Undo run from the hotkey (Alt+Shift+U) while the panel is open.
+  useEffect(() => onUndoNotice(({ result: r }) => {
+    if (r.status === "reverted") { setState((st) => (st === "inserted" ? "undone" : st)); showToast("undo", "Insert undone."); }
+    else showToast(r.status === "conflict" ? "warning" : "error", r.message ?? `Undo ${r.status}.`);
+  }), [showToast]);
+
+  const backToDocs = () => { run.current++; setPlan(null); setDuplicate(null); setState("choosing"); };
+  const useSample = async () => setCapture(await (async () => {
+    const s = await send("CAPTURE_SNIPPET", {});
+    const st: CaptureState = { ok: true, snippet: s, truncated: false, at: new Date().toISOString() };
+    await writeLastCapture(st).catch(() => {});
+    return st;
+  })());
+
   return (
-    <main className="p-4 text-sm space-y-2" data-testid="capture-ok">
-      <p className="whitespace-pre-wrap">{capture.snippet.text}</p>
-      <p className="text-gray-500 truncate">{capture.snippet.pageTitle} · {capture.snippet.pageUrl}</p>
-      {capture.truncated && <p className="text-amber-700">Long selection, trimmed to the first part.</p>}
-    </main>
+    <div className="min-h-screen bg-gray-50 p-3 pb-20 text-sm text-gray-800" data-state={state}>
+      <header className="mb-3 flex items-center justify-between">
+        <h1 className="text-base font-semibold text-gray-900">Splice</h1>
+        {MOCK_MODE && <span className="rounded bg-purple-100 px-1.5 text-xs text-purple-800">mock mode</span>}
+      </header>
+
+      <div className="space-y-3">
+        {state === "idle" && (
+          <section className="rounded-lg border border-dashed border-gray-300 p-4 text-center text-gray-600" data-testid="idle">
+            {capture && !capture.ok
+              ? <p className="text-red-700" data-testid="capture-error">{capture.message}</p>
+              : <p>Highlight text on any page and press <kbd className="rounded border bg-white px-1">Ctrl+Shift+S</kbd>.</p>}
+            {MOCK_MODE && <button type="button" onClick={useSample} className="mt-3 text-blue-700 hover:underline" data-testid="use-sample">Use sample snippet</button>}
+          </section>
+        )}
+
+        {snippet && state !== "idle" && <SnippetCard snippet={snippet} truncated={capture?.ok && capture.truncated} />}
+        {snippet && state !== "idle" && <CitationToggle enabled={citationOn} onChange={changeCitation} disabled={state === "inserted" || busy} />}
+
+        {(state === "loading" || state === "captured") && (
+          <p className="flex items-center gap-2 text-gray-600" data-testid="loading">
+            <span className="h-3 w-3 animate-spin rounded-full border-2 border-blue-600 border-t-transparent" />
+            {loadingText}
+          </p>
+        )}
+
+        {state === "choosing" && (
+          <>
+            <h2 className="font-medium text-gray-900">Where should it go?</h2>
+            <DocList docs={docs} onPick={pickDoc} onTogglePin={togglePin} />
+          </>
+        )}
+
+        {state === "preview" && duplicate && parsed && plan && (
+          <DuplicateAlert result={duplicate} onInsertAnyway={() => setDuplicate(null)} onCancel={backToDocs} />
+        )}
+
+        {(state === "preview" || state === "inserted") && !duplicate && parsed && plan && (
+          <PreviewDiff plan={plan} doc={parsed} mode={state} busy={busy} onApprove={approve} onUndo={undo} onBack={backToDocs} />
+        )}
+
+        {state === "undone" && (
+          <section className="rounded-lg border border-gray-200 bg-white p-3" data-testid="undone">
+            <p>The insert was undone and the doc is back to how it was.</p>
+            <button type="button" onClick={() => setState("choosing")} className="mt-2 text-blue-700 hover:underline">Put it somewhere else</button>
+          </section>
+        )}
+
+        {state === "error" && error && (
+          <section role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-red-800" data-testid="error">
+            <p>{error.text}</p>
+            {error.retry && <button type="button" onClick={error.retry} className="mt-2 font-medium hover:underline" data-testid="retry">Try again</button>}
+          </section>
+        )}
+      </div>
+
+      <StatusToast toast={toast} onDismiss={dismissToast} />
+    </div>
   );
 }
