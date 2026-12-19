@@ -4,8 +4,10 @@
 
 You need a Chrome extension OAuth client ID so `chrome.identity` can sign in.
 
-1. **Get a stable extension ID.** Run `npm run build`, open `chrome://extensions`, turn on Developer mode, click **Load unpacked** and pick `dist/`. Copy the extension ID shown on the card.
-   - The ID changes if the folder moves. To pin it, click **Pack extension** once, then copy the `"key"` from the generated `.pem`'s public key into `manifest.json`. Agree this with P1 first, since `manifest.json` is theirs.
+1. **Extension ID (already fixed).** The ID is pinned by a public `"key"` that goes in `manifest.json`, so you don't need to build or load anything to get it:
+   - Extension ID: `pgdbimkibecghjmgfhmnncjcmfjheagm`
+   - P1 adds this line to `manifest.json` (it is their file): `"key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAlrl4FCPbpG8840Zhmg4DooH7Gu26MAFHH3D1na1Z7RPWyxtBqk00RGtpvSBrW1zKf3CP30jqzOFBafNib1TeOb1BO80PstYlPqnRmUTqHfNWlp2uxGOydabKb/OAx4wU2e6t9gjSTK+UtW9kwGVMpqIiUIYuDWuytfTAePBn8LSDYK4/T62E563HtPBrxpZuTYdGVMjt1i8xgVG8SQWo0iQOYiNgCXvQd+RROL+2dtAbFvq142FRlw2EZHyRiyxEncYtnbY1u59JrNfQw905TxBX+XIUk1Mg7MgLApwZS8jKRlF3BDkrRm8JOsVwZg9IC7kN0xBsTh3lyW06z9Wf0wIDAQAB"`
+   - With that key, every teammate's unpacked build gets the same ID. The Chrome Web Store assigns its own ID at publish time; add that one as a second OAuth client then.
 2. **Create the project.** Go to [console.cloud.google.com](https://console.cloud.google.com), create a project named `splice`.
 3. **Enable APIs.** APIs & Services > Library: enable **Google Docs API**, **Google Sheets API** and **Google Drive API**.
 4. **Consent screen.** APIs & Services > OAuth consent screen (Google Auth Platform): User type **External**, app name `Splice`, your email as support and developer contact. Under **Data access** add these scopes:
@@ -13,7 +15,7 @@ You need a Chrome extension OAuth client ID so `chrome.identity` can sign in.
    - `https://www.googleapis.com/auth/spreadsheets`
    - `https://www.googleapis.com/auth/drive.metadata.readonly`
    Under **Audience**, leave it in *Testing* and add all three team members' Google accounts as test users.
-5. **Client ID.** Clients > Create client > Application type **Chrome Extension**. Paste the extension ID from step 1. Copy the client ID it gives you.
+5. **Client ID.** Clients > Create client > Application type **Chrome Extension**. Paste `pgdbimkibecghjmgfhmnncjcmfjheagm` as the item ID. Copy the client ID it gives you.
 6. **Wire it in.** Replace `REPLACE_WITH_CHROME_EXTENSION_CLIENT_ID.apps.googleusercontent.com` in `manifest.json` with that client ID (tell P1, it is their file), rebuild and reload the extension.
 
 A client ID is not a secret, so committing it in `manifest.json` is fine. Never commit API keys or `.env`.
