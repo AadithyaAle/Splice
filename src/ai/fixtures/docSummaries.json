@@ -1,0 +1,10 @@
+[
+  { "docId": "doc_ml_notes", "title": "ML research notes", "kind": "doc", "textSample": "Transformers, retrieval augmented generation (RAG), evaluation metrics, fine-tuning tricks", "lastModified": "2026-12-18T09:00:00Z", "pinned": true, "url": "https://docs.google.com/document/d/doc_ml_notes" },
+  { "docId": "sheet_sources", "title": "Sources tracker", "kind": "sheet", "textSample": "Title | URL | Topic | Date added", "lastModified": "2026-12-17T15:30:00Z", "pinned": false, "url": "https://docs.google.com/spreadsheets/d/sheet_sources" },
+  { "docId": "doc_trip", "title": "Japan trip 2027", "kind": "doc", "textSample": "Kyoto temples, ryokan bookings, JR pass, Osaka street food list", "lastModified": "2026-12-10T12:00:00Z", "pinned": false, "url": "https://docs.google.com/document/d/doc_trip" },
+  { "docId": "doc_recipes", "title": "Recipes to try", "kind": "doc", "textSample": "Paneer butter masala, sourdough starter notes, ramen broth", "lastModified": "2026-11-02T08:00:00Z", "pinned": false, "url": "https://docs.google.com/document/d/doc_recipes" },
+  { "docId": "doc_thesis", "title": "Thesis draft: vector databases", "kind": "doc", "textSample": "Chapter 2 related work: embeddings, approximate nearest neighbour search, HNSW, retrieval quality", "lastModified": "2026-12-19T07:00:00Z", "pinned": false, "url": "https://docs.google.com/document/d/doc_thesis" },
+  { "docId": "sheet_budget", "title": "Monthly budget", "kind": "sheet", "textSample": "Month | Rent | Groceries | Transport | Savings", "lastModified": "2026-12-01T10:00:00Z", "pinned": false, "url": "https://docs.google.com/spreadsheets/d/sheet_budget" },
+  { "docId": "doc_job", "title": "Job hunt notes", "kind": "doc", "textSample": "Interview prep, system design questions, company shortlist, salary bands", "lastModified": "2026-10-15T10:00:00Z", "pinned": false, "url": "https://docs.google.com/document/d/doc_job" },
+  { "docId": "sheet_reading", "title": "Reading list", "kind": "sheet", "textSample": "Book | Author | Genre | Status | Rating", "lastModified": "2026-12-05T18:00:00Z", "pinned": false, "url": "https://docs.google.com/spreadsheets/d/sheet_reading" }
+]

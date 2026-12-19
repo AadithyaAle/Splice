@@ -1,0 +1,39 @@
+{
+ "docId": "sheet_sources",
+ "kind": "sheet",
+ "revisionId": "rev_7",
+ "raw": {
+  "title": "Sources tracker",
+  "valueRanges": [
+   {
+    "range": "'Sources'!A1:D4",
+    "values": [
+     [
+      "Title",
+      "URL",
+      "Topic",
+      "Date added"
+     ],
+     [
+      "What is RAG?",
+      "https://example.com/rag",
+      "RAG",
+      "2026-12-01"
+     ],
+     [
+      "HNSW explained",
+      "https://example.com/hnsw",
+      "Vector search",
+      "2026-12-05"
+     ],
+     [
+      "Kyoto temples guide",
+      "https://example.com/kyoto",
+      "Travel",
+      "2026-12-10"
+     ]
+    ]
+   }
+  ]
+ }
+}

@@ -1,0 +1,14 @@
+[
+  { "text": "Multi-head attention lets the model attend to information from different subspaces at once.", "pageTitle": "Attention explained", "doc": "rawDoc", "expect": "s2" },
+  { "text": "Rotary position embeddings (RoPE) encode position by rotating query and key vectors.", "pageTitle": "RoPE paper notes", "doc": "rawDoc", "expect": "s2" },
+  { "text": "A reranker scores retrieved passages so only the most relevant ones reach the prompt.", "pageTitle": "Rerankers in RAG", "doc": "rawDoc", "expect": "s3" },
+  { "text": "Hybrid search combines BM25 keyword matching with dense vector retrieval.", "pageTitle": "Hybrid search", "doc": "rawDoc", "expect": "s3" },
+  { "text": "Always report confidence intervals; small eval sets swing by several points between runs.", "pageTitle": "Evaluating LLMs", "doc": "rawDoc", "expect": "s5" },
+  { "text": "Answer relevancy measures whether the response actually addresses the question.", "pageTitle": "RAG metrics", "doc": "rawDoc", "expect": "s5" },
+  { "text": "I also save interesting threads from Hacker News here.", "pageTitle": "HN", "doc": "rawDoc", "expect": "s1" },
+  { "text": "Evaluation", "pageTitle": "Section title", "doc": "rawDoc", "expect": "s4", "note": "heading-like snippet" },
+  { "text": "Attention is all you need introduced the transformer architecture.", "pageTitle": "Transformer paper", "doc": "rawDoc", "expect": "s2", "note": "exact duplicate; duplicateCheck should flag it first" },
+  { "text": "BM25 vs dense retrieval: an overview of search methods for RAG pipelines.", "pageTitle": "Search methods", "doc": "rawSheet", "expect": "Sources" },
+  { "text": "Fushimi Inari is best visited at dawn.", "pageTitle": "Kyoto guide", "doc": "rawSheet", "expect": "Sources" },
+  { "text": "Lost in the middle: models use information at the start and end of long contexts best.", "pageTitle": "Long context study", "doc": "rawDoc", "expect": "s3" }
+]
