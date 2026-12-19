@@ -1,0 +1,60 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to build and release (for example v0.1.0)"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+
+      - name: Check versions match the tag
+        run: |
+          want="${TAG#v}"
+          pkg=$(node -p "require('./package.json').version")
+          man=$(node -p "require('./manifest.json').version")
+          if [ "$pkg" != "$want" ] || [ "$man" != "$want" ]; then
+            echo "::error::Tag $TAG but package.json=$pkg manifest.json=$man"
+            exit 1
+          fi
+
+      # Built without a Gemini key on purpose: a key inside a public zip would leak.
+      - run: npm run build
+        env:
+          VITE_GEMINI_API_KEY: ""
+
+      - name: Zip extension
+        run: |
+          cd dist
+          zip -r "../splice-${TAG}.zip" .
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          prerelease=""
+          case "$TAG" in v0.*|*-*) prerelease="--prerelease" ;; esac
+          gh release create "$TAG" "splice-${TAG}.zip" \
+            --title "Splice ${TAG}" \
+            --generate-notes $prerelease \
+            --notes "Unzip, open chrome://extensions, turn on Developer mode, click Load unpacked and pick the folder. See the usage guide: https://aadithyaale.github.io/Splice/docs.html"

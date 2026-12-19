@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Splice: highlight the web, splice it into Google Docs and Sheets</title>
+  <meta name="description" content="Splice is a Chrome extension that drops highlighted web text into the right spot of a Google Doc or Sheet, formatted to match, with preview and one-key undo.">
+  <meta property="og:title" content="Splice">
+  <meta property="og:description" content="Highlight text on any page and splice it into the right spot of a Google Doc or Sheet.">
+  <meta property="og:image" content="https://aadithyaale.github.io/Splice/assets/panel-flow.png">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="wrap">
+      <a class="brand" href="./"><img src="favicon.svg" alt="" width="26" height="26">Splice</a>
+      <nav class="nav">
+        <a class="hide-sm" href="#features">Features</a>
+        <a class="hide-sm" href="#how">How it works</a>
+        <a href="docs.html">Docs</a>
+        <a href="https://github.com/AadithyaAle/Splice">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="wrap hero">
+      <span class="eyebrow">Chrome extension · Gemini powered · Open source</span>
+      <h1>Highlight the web. Splice it into the right spot.</h1>
+      <p class="lead">Select text on any page, press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>, and Splice places it in the best Google Doc or Sheet, formatted to match, after you approve a preview.</p>
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/AadithyaAle/Splice/releases/latest">Download the extension</a>
+        <a class="btn" href="docs.html">Read the guide</a>
+      </div>
+      <div class="shot">
+        <img src="assets/panel-flow.png" width="1140" height="390" alt="The Splice side panel: ranked doc list, a preview diff with Approve, Edit and Undo, and the inserted confirmation">
+      </div>
+      <p class="caption">Pick a doc, preview the change, insert. Shown with sample data.</p>
+    </div>
+
+    <section id="features">
+      <div class="wrap">
+        <h2>Everything between copy and paste, done for you</h2>
+        <p class="sub">Splice reads the doc you pick, finds where the snippet belongs, and makes one precise edit you can take back with a keypress.</p>
+        <div class="grid">
+          <div class="card"><div class="ico">🔍</div><h3>Smart doc ranking</h3><p>Gemini embeddings plus keyword scoring put the most relevant Doc or Sheet first. Pin favourites.</p></div>
+          <div class="card"><div class="ico">📍</div><h3>AI placement</h3><p>Finds the section, or the Sheet columns, where the snippet fits best.</p></div>
+          <div class="card"><div class="ico">✍️</div><h3>Auto-formatting</h3><p>Matches bullets, heading level and tone, or maps text onto your columns.</p></div>
+          <div class="card"><div class="ico">🧬</div><h3>Duplicate detection</h3><p>Warns you when similar text is already there, and shows the match.</p></div>
+          <div class="card"><div class="ico">👀</div><h3>Preview and diff</h3><p>See the exact change in context. Approve, edit, or cancel.</p></div>
+          <div class="card"><div class="ico">🔗</div><h3>Source citation</h3><p>One toggle adds the page title and URL. Splice remembers your choice.</p></div>
+          <div class="card"><div class="ico">🎯</div><h3>Surgical insert</h3><p>One Docs or Sheets API call. Nothing else in your file is touched.</p></div>
+          <div class="card"><div class="ico">↩️</div><h3>One-key undo</h3><p><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>U</kbd> reverts the last insert, after checking the file hasn't changed.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="how">
+      <div class="wrap two">
+        <div>
+          <h2>How it works</h2>
+          <p class="sub">Six steps, two of them keypresses.</p>
+          <ol class="steps">
+            <li><strong>Highlight</strong> text on any web page.</li>
+            <li><strong>Press</strong> <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>. The side panel opens.</li>
+            <li><strong>Pick</strong> a Doc or Sheet from the ranked list.</li>
+            <li><strong>Review</strong> the preview and any duplicate warning.</li>
+            <li><strong>Approve</strong>. Splice inserts it in place.</li>
+            <li><strong>Undo</strong> with <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>U</kbd> if you change your mind.</li>
+          </ol>
+        </div>
+        <div>
+          <div class="shot" style="margin-top:0"><img src="assets/panel-states.png" width="760" height="340" alt="Duplicate warning with Insert anyway and Cancel, and an error state with Try again"></div>
+          <p class="caption">Duplicate warning and error states.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="install">
+      <div class="wrap">
+        <h2>Install in a minute</h2>
+        <p class="sub">Splice isn't on the Chrome Web Store yet. Load it unpacked:</p>
+        <div class="two">
+          <div class="card">
+            <h3>From a release</h3>
+            <ol>
+              <li>Download the zip from <a href="https://github.com/AadithyaAle/Splice/releases/latest">Releases</a> and unzip it.</li>
+              <li>Open <code>chrome://extensions</code> and turn on <strong>Developer mode</strong>.</li>
+              <li>Click <strong>Load unpacked</strong> and choose the folder.</li>
+            </ol>
+          </div>
+          <div class="card">
+            <h3>From source</h3>
+<pre><code>git clone https://github.com/AadithyaAle/Splice.git
+cd Splice && npm install
+cp .env.example .env  # add Gemini key
+npm run build         # load dist/</code></pre>
+          </div>
+        </div>
+        <p style="margin-top:24px"><a href="docs.html#install">Full install guide →</a></p>
+      </div>
+    </section>
+
+    <section id="privacy">
+      <div class="wrap">
+        <h2>Private by design</h2>
+        <p class="sub">There is no Splice server. Your text goes only to Google's APIs and to Gemini, using your own sign-in and your own API key. Drive access is read-only metadata, used to list your files. Pins, settings and undo history stay on your machine.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span>Splice · MIT licensed</span>
+      <span><a href="docs.html">Docs</a> · <a href="https://github.com/AadithyaAle/Splice">GitHub</a> · <a href="https://github.com/AadithyaAle/Splice/issues/new/choose">Report an issue</a></span>
+    </div>
+  </footer>
+</body>
+</html>
