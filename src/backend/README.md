@@ -39,3 +39,11 @@ The first run opens Google's consent window; afterwards it should log `ok` with 
 | `signOut()` | Revokes the token and clears Chrome's cache. |
 | `googleFetch(url, init)` | Every Google API call goes through this; retries once on 401. |
 | `AuthError`, `GoogleApiError` | Error types callers can check with `instanceof`. |
+
+## Read API (Phase 2)
+
+| Function | Returns | Notes |
+| --- | --- | --- |
+| `listDocs()` | `DocSummary[]` | Pinned first, then up to 25 most recently modified Docs/Sheets. `textSample` is the first ~300 chars of a Doc or the top rows of a Sheet. |
+| `readDoc(docId)` | `RawDocRead` | `raw` is the unchanged `documents.get` response; `revisionId` comes from it. |
+| `readSheet(docId)` | `RawDocRead` | `raw` holds `properties` + `sheets` (from `spreadsheets.get`) and `valueRanges` (from `values.batchGet`, every tab), unchanged. `revisionId` is the Drive file `version`. |
