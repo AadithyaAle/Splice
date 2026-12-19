@@ -66,7 +66,7 @@ Every stage hands off a typed object defined once in `src/shared/types.ts`. No f
 Owners: **P1** Frontend, **P2** AI, **P3** Backend, **ALL** locked/shared.
 
 ```
-smart-clipper/
+splice/
 ├── manifest.json                  P1   MV3 manifest: permissions, commands, side_panel, service worker
 ├── package.json                   ALL  Dependencies and scripts (change only via main)
 ├── vite.config.ts                 P1   Multi-entry build: worker, content script, panel
@@ -232,7 +232,7 @@ All three people draw from one account’s usage limit, so the rules below are a
 
 **Setup (once, about 30 minutes)**
 
-1. One person creates the GitHub repo `smart-clipper`, commits the locked folder structure and `src/shared/` on `main`, and adds the other two as collaborators.
+1. One person creates the GitHub repo `splice`, commits the locked folder structure and `src/shared/` on `main`, and adds the other two as collaborators.
 2. Each person clones the repo and creates their branch from `main`: `branch-frontend` (P1), `branch-ai` (P2), `branch-backend` (P3).
 3. In Claude, create one Claude Project named “Splice”. Upload `types.ts`, `messages.ts` and this blueprint to its Project Knowledge so every chat sees the same contract without re-pasting it.
 4. Inside that Project, start three chats and rename them immediately: “P1 Frontend”, “P2 AI”, “P3 Backend”. Only ever work in your own chat.
