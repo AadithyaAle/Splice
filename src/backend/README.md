@@ -47,3 +47,10 @@ The first run opens Google's consent window; afterwards it should log `ok` with 
 | `listDocs()` | `DocSummary[]` | Pinned first, then up to 25 most recently modified Docs/Sheets. `textSample` is the first ~300 chars of a Doc or the top rows of a Sheet. |
 | `readDoc(docId)` | `RawDocRead` | `raw` is the unchanged `documents.get` response; `revisionId` comes from it. |
 | `readSheet(docId)` | `RawDocRead` | `raw` holds `properties` + `sheets` (from `spreadsheets.get`) and `valueRanges` (from `values.batchGet`, every tab), unchanged. `revisionId` is the Drive file `version`. |
+
+## Write API (Phase 3)
+
+| Function | Returns | Notes |
+| --- | --- | --- |
+| `writeDoc(plan)` | `InsertResult` | One `batchUpdate`: insert `formattedText` at `insertIndex`, set the new paragraph's named style, create or drop bullets (an inherited list is kept so numbering continues), clear copied bold/italic/link, link the citation URL. Returns `conflict` if the doc's revision differs from `plan.baseRevisionId`. `insertedRange` is the exact inserted text. |
+| `writeSheet(plan)` | `InsertResult` | One `values.append` (RAW, so `=...` stays text) ordered by the live header row. `insertedRange.rowIndex` is the 1-based row number. `revisionAfter` is the Drive file version. |
