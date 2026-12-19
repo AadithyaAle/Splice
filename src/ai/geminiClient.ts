@@ -11,7 +11,7 @@ import { LIMITS } from "@shared/constants";
  * Free-tier models only (Arini, 2026-12-19: every model we use must be on the Gemini API free tier).
  * DEFAULT_MODEL is the team's choice. FALLBACK_MODEL and the embedding model are listed as
  * "Free of charge" on https://ai.google.dev/gemini-api/docs/pricing. If DEFAULT_MODEL is not
- * found (404), generateJson retries the call on FALLBACK_MODEL.
+ * found (404), out of quota (429) or overloaded (5xx), the call goes once to FALLBACK_MODEL.
  */
 export const DEFAULT_MODEL = "gemini-helium";
 export const FALLBACK_MODEL = "gemini-3.1-flash-lite";
@@ -110,7 +110,7 @@ export interface GenerateJsonOptions<T> {
 /**
  * Send a prompt plus a JSON schema and return parsed, validated JSON.
  * Retries LIMITS.LLM_RETRIES time(s) on invalid output, telling the model what was wrong.
- * Worst case: 2 requests per call (3 only the first time gemini-helium is missing).
+ * Each attempt is one request, plus one to FALLBACK_MODEL if gemini-helium fails: worst case 4, usually 1.
  */
 export async function generateJson<T>(prompt: string, schema: JsonSchema, opts: GenerateJsonOptions<T> = {}): Promise<T> {
   let feedback = "";
@@ -166,10 +166,13 @@ async function callModel<T>(prompt: string, schema: JsonSchema, opts: GenerateJs
   try {
     response = await guarded(request(model));
   } catch (err) {
-    const notFound = err instanceof GeminiError && err.details instanceof ApiError && err.details.status === 404;
-    if (!notFound || model === FALLBACK_MODEL) throw err;
-    console.warn(`[splice/ai] ${model} not found, using ${FALLBACK_MODEL} from now on`);
-    if (model === config.model) config = { ...config, model: FALLBACK_MODEL };
+    // Missing (404), out of quota (429) or overloaded (5xx; gemini-helium often returns 503 "high demand",
+    // seen live 2026-12-19): one request to the free-tier fallback, no retries on the same model.
+    const status = err instanceof GeminiError && err.details instanceof ApiError ? err.details.status : undefined;
+    const tryFallback = status === 404 || status === 429 || (status !== undefined && status >= 500);
+    if (!tryFallback || model === FALLBACK_MODEL) throw err;
+    console.warn(`[splice/ai] ${model} failed (${status}), using ${FALLBACK_MODEL}`);
+    if (status === 404 && model === config.model) config = { ...config, model: FALLBACK_MODEL };
     response = await guarded(request(FALLBACK_MODEL));
   }
   const text = response.text;
@@ -237,7 +240,7 @@ export function cosineSimilarity(a: number[], b: number[]): number {
  *   with a rate_limit error instead of hitting the API.
  * - No automatic retry on 429 / 5xx: on the free tier a 429 means quota, and retrying only burns more.
  */
-export const MAX_REQUESTS_PER_MINUTE = 10;
+export const MAX_REQUESTS_PER_MINUTE = 10; // across both models; gemini-helium itself allows 5/min on the free tier
 const recentRequests: number[] = [];
 
 function takeBudget(): void {
