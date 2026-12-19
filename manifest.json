@@ -3,28 +3,48 @@
   "name": "Splice",
   "version": "0.1.0",
   "description": "Highlight web text and splice it into the right spot of a Google Doc or Sheet.",
-  "permissions": ["sidePanel", "storage", "identity", "activeTab", "scripting"],
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAlrl4FCPbpG8840Zhmg4DooH7Gu26MAFHH3D1na1Z7RPWyxtBqk00RGtpvSBrW1zKf3CP30jqzOFBafNib1TeOb1BO80PstYlPqnRmUTqHfNWlp2uxGOydabKb/OAx4wU2e6t9gjSTK+UtW9kwGVMpqIiUIYuDWuytfTAePBn8LSDYK4/T62E563HtPBrxpZuTYdGVMjt1i8xgVG8SQWo0iQOYiNgCXvQd+RROL+2dtAbFvq142FRlw2EZHyRiyxEncYtnbY1u59JrNfQw905TxBX+XIUk1Mg7MgLApwZS8jKRlF3BDkrRm8JOsVwZg9IC7kN0xBsTh3lyW06z9Wf0wIDAQAB",
+  "permissions": [
+    "sidePanel",
+    "storage",
+    "identity",
+    "activeTab",
+    "scripting"
+  ],
   "host_permissions": [
     "https://docs.googleapis.com/*",
     "https://sheets.googleapis.com/*",
     "https://www.googleapis.com/*",
     "https://generativelanguage.googleapis.com/*"
   ],
-  "background": { "service_worker": "background.js", "type": "module" },
-  "side_panel": { "default_path": "src/frontend/sidepanel/index.html" },
-  "action": { "default_title": "Open Splice" },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "side_panel": {
+    "default_path": "src/frontend/sidepanel/index.html"
+  },
+  "action": {
+    "default_title": "Open Splice"
+  },
   "commands": {
     "capture-selection": {
-      "suggested_key": { "default": "Ctrl+Shift+S", "mac": "Command+Shift+S" },
+      "suggested_key": {
+        "default": "Ctrl+Shift+S",
+        "mac": "Command+Shift+S"
+      },
       "description": "Send highlighted text to Splice"
     },
     "undo-last-insert": {
-      "suggested_key": { "default": "Ctrl+Shift+Z", "mac": "Command+Shift+Z" },
+      "suggested_key": {
+        "default": "Alt+Shift+U",
+        "mac": "Command+Shift+U"
+      },
       "description": "Undo the last Splice insert"
     }
   },
   "oauth2": {
-    "client_id": "REPLACE_WITH_CHROME_EXTENSION_CLIENT_ID.apps.googleusercontent.com",
+    "client_id": "805539507387-u39ucqj72k3ak92qcs8oe2gj9bkgmjjd.apps.googleusercontent.com",
     "scopes": [
       "https://www.googleapis.com/auth/documents",
       "https://www.googleapis.com/auth/spreadsheets",
