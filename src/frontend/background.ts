@@ -9,11 +9,38 @@ import { friendlyError, isRoutable, route } from "./router";
 
 chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(console.error);
 
-async function runCapture(tab: chrome.tabs.Tab | undefined) {
-  const state = await captureFromTab(tab);
+const MENU_ID = "splice-capture";
+
+async function runCapture(tab: chrome.tabs.Tab | undefined, fallbackText?: string) {
+  const state = await captureFromTab(tab, fallbackText);
+  console.info("[splice] capture", state.ok ? `ok, ${state.snippet.text.length} chars` : `${state.code}: ${state.message}`);
   await writeLastCapture(state);
   return state;
 }
+
+/** Opens the panel. Must be called synchronously inside the user gesture, before any await. */
+function openPanel(tab: chrome.tabs.Tab | undefined) {
+  if (tab?.windowId === undefined) return;
+  chrome.sidePanel.open({ windowId: tab.windowId }).catch((e) => console.error("[splice] couldn't open the side panel:", e));
+}
+
+// Right-click "Send to Splice": a second way in that doesn't depend on the keyboard shortcut.
+chrome.runtime.onInstalled.addListener(() => {
+  chrome.contextMenus.removeAll(() => {
+    chrome.contextMenus.create({ id: MENU_ID, title: "Send to Splice", contexts: ["selection"] });
+  });
+  chrome.commands.getAll().then((cmds) => {
+    const capture = cmds.find((c) => c.name === COMMANDS.CAPTURE);
+    if (!capture?.shortcut) console.warn("[splice] the capture shortcut isn't assigned (another extension may use it). Set it at chrome://extensions/shortcuts");
+  });
+});
+
+chrome.contextMenus.onClicked.addListener((info, tab) => {
+  if (info.menuItemId !== MENU_ID) return;
+  console.info("[splice] context menu capture");
+  openPanel(tab);
+  void runCapture(tab, info.selectionText);
+});
 
 /** Shows the undo outcome on the toolbar icon (and in the panel, if it's open). */
 async function runUndoHotkey() {
@@ -35,9 +62,9 @@ async function runUndoHotkey() {
 }
 
 chrome.commands.onCommand.addListener((command, tab) => {
+  console.info("[splice] command", command);
   if (command === COMMANDS.CAPTURE) {
-    // sidePanel.open must run synchronously inside the hotkey's user gesture, before any await.
-    if (tab?.windowId !== undefined) chrome.sidePanel.open({ windowId: tab.windowId }).catch(console.error);
+    openPanel(tab);
     void runCapture(tab);
   } else if (command === COMMANDS.UNDO) {
     void runUndoHotkey();
@@ -63,9 +90,10 @@ chrome.runtime.onMessage.addListener((message: BusMessage, _sender, sendResponse
   }
 
   if (isRoutable(message?.action)) {
+    console.info("[splice] route", message.action);
     route(message.action, message.payload as never)
       .then((data) => reply({ requestId: message.requestId, ok: true, data }))
-      .catch(fail);
+      .catch((e) => { console.warn("[splice]", message.action, "failed:", e); fail(e); });
     return true;
   }
   return false; // not a bus message
