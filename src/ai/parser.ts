@@ -89,7 +89,7 @@ function parseGoogleDoc(read: RawDocRead): ParsedDoc {
   };
 }
 
-/** Paragraphs in document order. Tables become one line per row ("a | b | c"). */
+/** Paragraphs in document order. Tables become one line per row ("| a | b |"); placement relies on that marker. */
 function flatten(content: GDocElement[], doc: GDoc): Para[] {
   const out: Para[] = [];
   for (const el of content) {
@@ -109,7 +109,7 @@ function flatten(content: GDocElement[], doc: GDoc): Para[] {
     } else if (el.table) {
       for (const row of el.table.tableRows ?? []) {
         const cells = (row.tableCells ?? []).map((c) => flatten(c.content ?? [], doc).map((p) => p.text).join(" ").trim());
-        out.push({ start, end, text: cells.join(" | "), headingLevel: null, list: "none", nesting: 0, isTableRow: true });
+        out.push({ start, end, text: `| ${cells.join(" | ")} |`, headingLevel: null, list: "none", nesting: 0, isTableRow: true });
       }
     }
   }
