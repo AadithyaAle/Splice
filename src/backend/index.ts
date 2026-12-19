@@ -1,5 +1,5 @@
 // P3: public API of the backend folder.
-export { getToken } from "./auth";
+export { getToken, isSignedIn, signOut, googleFetch, AuthError, GoogleApiError } from "./auth";
 export { listDocs } from "./driveList";
 export { readDoc } from "./docsReader";
 export { readSheet } from "./sheetsReader";
