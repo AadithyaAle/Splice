@@ -11,7 +11,7 @@ import { LIMITS } from "@shared/constants";
  * Free-tier models only (Arini, 2026-12-19: every model we use must be on the Gemini API free tier).
  * DEFAULT_MODEL is the team's choice. FALLBACK_MODEL and the embedding model are listed as
  * "Free of charge" on https://ai.google.dev/gemini-api/docs/pricing. If DEFAULT_MODEL is not
- * found (404), generateJson retries the call on FALLBACK_MODEL.
+ * found (404), out of quota (429) or overloaded (5xx), the call goes once to FALLBACK_MODEL.
  */
 export const DEFAULT_MODEL = "gemini-helium";
 export const FALLBACK_MODEL = "gemini-3.1-flash-lite";
@@ -54,9 +54,10 @@ export function getGeminiConfig(): Readonly<Omit<Required<GeminiConfig>, "apiKey
   return { model: config.model, embeddingModel: config.embeddingModel, hasApiKey: Boolean(config.apiKey) };
 }
 
-/** Test hook: swap in a fake SDK client. Pass null to go back to the real one. */
+/** Test hook: swap in a fake SDK client (also clears the request budget). Pass null to go back to the real one. */
 export function setGeminiClientForTests(fake: GoogleGenAI | null): void {
   client = fake;
+  recentRequests.length = 0;
 }
 
 function getClient(): GoogleGenAI {
@@ -99,7 +100,7 @@ export interface GenerateJsonOptions<T> {
   system?: string;
   /** Extra check beyond the schema (e.g. "insertIndex is inside the section"). Return an error string to retry. */
   validate?: (value: T) => string | null;
-  /** Gemini 3 thinking depth. Defaults to the model's own default. Use "low" for fast, simple calls. */
+  /** Gemini 3 thinking depth. Default "low" to save tokens; raise only where quality needs it. */
   thinkingLevel?: "minimal" | "low" | "medium" | "high";
   maxOutputTokens?: number;
   /** Override the configured model for this call only. */
@@ -108,8 +109,8 @@ export interface GenerateJsonOptions<T> {
 
 /**
  * Send a prompt plus a JSON schema and return parsed, validated JSON.
- * Retries LIMITS.LLM_RETRIES time(s) on invalid output, telling the model what was wrong,
- * and once on a rate limit or server error after a short wait.
+ * Retries LIMITS.LLM_RETRIES time(s) on invalid output, telling the model what was wrong.
+ * Each attempt is one request, plus one to FALLBACK_MODEL if gemini-helium fails: worst case 4, usually 1.
  */
 export async function generateJson<T>(prompt: string, schema: JsonSchema, opts: GenerateJsonOptions<T> = {}): Promise<T> {
   let feedback = "";
@@ -136,6 +137,9 @@ export async function generateJson<T>(prompt: string, schema: JsonSchema, opts: 
   throw new GeminiError("invalid_output", `Gemini returned invalid output: ${lastProblem}`);
 }
 
+/** Our replies are small JSON objects; this caps runaway output. */
+const DEFAULT_MAX_OUTPUT_TOKENS = 1024;
+
 const THINKING = {
   minimal: ThinkingLevel.MINIMAL,
   low: ThinkingLevel.LOW,
@@ -153,19 +157,23 @@ async function callModel<T>(prompt: string, schema: JsonSchema, opts: GenerateJs
         systemInstruction: opts.system,
         responseMimeType: "application/json",
         responseJsonSchema: schema,
-        maxOutputTokens: opts.maxOutputTokens,
-        ...(opts.thinkingLevel && { thinkingConfig: { thinkingLevel: THINKING[opts.thinkingLevel] } }),
+        maxOutputTokens: opts.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS,
+        thinkingConfig: { thinkingLevel: THINKING[opts.thinkingLevel ?? "low"] },
       },
     });
 
   let response;
   try {
-    response = await withTransientRetry(request(model));
+    response = await guarded(request(model));
   } catch (err) {
-    const notFound = err instanceof GeminiError && err.details instanceof ApiError && err.details.status === 404;
-    if (!notFound || model === FALLBACK_MODEL) throw err;
-    console.warn(`[splice/ai] ${model} not found, using ${FALLBACK_MODEL}`);
-    response = await withTransientRetry(request(FALLBACK_MODEL));
+    // Missing (404), out of quota (429) or overloaded (5xx; gemini-helium often returns 503 "high demand",
+    // seen live 2026-12-19): one request to the free-tier fallback, no retries on the same model.
+    const status = err instanceof GeminiError && err.details instanceof ApiError ? err.details.status : undefined;
+    const tryFallback = status === 404 || status === 429 || (status !== undefined && status >= 500);
+    if (!tryFallback || model === FALLBACK_MODEL) throw err;
+    console.warn(`[splice/ai] ${model} failed (${status}), using ${FALLBACK_MODEL}`);
+    if (status === 404 && model === config.model) config = { ...config, model: FALLBACK_MODEL };
+    response = await guarded(request(FALLBACK_MODEL));
   }
   const text = response.text;
   if (!text) {
@@ -193,7 +201,7 @@ export async function embed(texts: string[], opts: EmbedOptions = {}): Promise<n
   const out: number[][] = [];
   for (let i = 0; i < texts.length; i += EMBED_BATCH) {
     const batch = texts.slice(i, i + EMBED_BATCH);
-    const response = await withTransientRetry(() =>
+    const response = await guarded(() =>
       getClient().models.embedContent({
         model: config.embeddingModel,
         contents: batch,
@@ -226,24 +234,39 @@ export function cosineSimilarity(a: number[], b: number[]): number {
 // Helpers
 // ---------------------------------------------------------------------------
 
-const RETRY_DELAY_MS = 2000;
+/**
+ * Request budget (Arini, 2026-12-19: keep requests and tokens low).
+ * - At most MAX_REQUESTS_PER_MINUTE calls leave this client per minute; extra calls fail locally
+ *   with a rate_limit error instead of hitting the API.
+ * - No automatic retry on 429 / 5xx: on the free tier a 429 means quota, and retrying only burns more.
+ */
+export const MAX_REQUESTS_PER_MINUTE = 10; // across both models; gemini-helium itself allows 5/min on the free tier
+const recentRequests: number[] = [];
 
-/** Retry once on 429 / 5xx; map everything else to GeminiError. */
-async function withTransientRetry<R>(fn: () => Promise<R>): Promise<R> {
-  for (let attempt = 0; ; attempt++) {
-    try {
-      return await fn();
-    } catch (err) {
-      if (err instanceof GeminiError) throw err;
-      const status = err instanceof ApiError ? err.status : undefined;
-      const transient = status === 429 || (status !== undefined && status >= 500);
-      if (transient && attempt === 0) {
-        await new Promise((r) => setTimeout(r, RETRY_DELAY_MS));
-        continue;
-      }
-      const message = err instanceof Error ? err.message : String(err);
-      throw new GeminiError(status === 429 ? "rate_limit" : "api", `Gemini API error${status ? ` ${status}` : ""}: ${message}`, err);
-    }
+function takeBudget(): void {
+  const now = Date.now();
+  while (recentRequests.length && now - recentRequests[0] > 60_000) recentRequests.shift();
+  if (recentRequests.length >= MAX_REQUESTS_PER_MINUTE) {
+    throw new GeminiError("rate_limit", `Local limit of ${MAX_REQUESTS_PER_MINUTE} Gemini requests per minute reached.`);
+  }
+  recentRequests.push(now);
+}
+
+/** Test hook: clear the request budget. */
+export function resetRequestBudget(): void {
+  recentRequests.length = 0;
+}
+
+/** One API call, counted against the budget; errors mapped to GeminiError. */
+async function guarded<R>(fn: () => Promise<R>): Promise<R> {
+  takeBudget();
+  try {
+    return await fn();
+  } catch (err) {
+    if (err instanceof GeminiError) throw err;
+    const status = err instanceof ApiError ? err.status : undefined;
+    const message = err instanceof Error ? err.message : String(err);
+    throw new GeminiError(status === 429 ? "rate_limit" : "api", `Gemini API error${status ? ` ${status}` : ""}: ${message}`, err);
   }
 }
 
