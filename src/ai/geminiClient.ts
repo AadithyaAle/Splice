@@ -11,7 +11,7 @@ import { LIMITS } from "@shared/constants";
  * Free-tier models only (Arini, 2026-12-19: every model we use must be on the Gemini API free tier).
  * DEFAULT_MODEL is the team's choice. FALLBACK_MODEL and the embedding model are listed as
  * "Free of charge" on https://ai.google.dev/gemini-api/docs/pricing. If DEFAULT_MODEL is not
- * found (404), generateJson retries the call on FALLBACK_MODEL.
+ * found (404), is rate-limited (429) or still fails after retries (5xx), generateJson retries the call on FALLBACK_MODEL.
  */
 export const DEFAULT_MODEL = "gemini-helium";
 export const FALLBACK_MODEL = "gemini-3.1-flash-lite";
@@ -109,7 +109,8 @@ export interface GenerateJsonOptions<T> {
 /**
  * Send a prompt plus a JSON schema and return parsed, validated JSON.
  * Retries LIMITS.LLM_RETRIES time(s) on invalid output, telling the model what was wrong,
- * and once on a rate limit or server error after a short wait.
+ * up to twice on a server error (with backoff), and on FALLBACK_MODEL if the default model is
+ * missing, rate-limited or still failing.
  */
 export async function generateJson<T>(prompt: string, schema: JsonSchema, opts: GenerateJsonOptions<T> = {}): Promise<T> {
   let feedback = "";
@@ -162,9 +163,11 @@ async function callModel<T>(prompt: string, schema: JsonSchema, opts: GenerateJs
   try {
     response = await withTransientRetry(request(model));
   } catch (err) {
-    const notFound = err instanceof GeminiError && err.details instanceof ApiError && err.details.status === 404;
-    if (!notFound || model === FALLBACK_MODEL) throw err;
-    console.warn(`[splice/ai] ${model} not found, using ${FALLBACK_MODEL}`);
+    // Not found, or still overloaded / rate-limited after retries: try the free-tier fallback model once.
+    const status = err instanceof GeminiError && err.details instanceof ApiError ? err.details.status : undefined;
+    const tryFallback = status === 404 || status === 429 || (status !== undefined && status >= 500);
+    if (!tryFallback || model === FALLBACK_MODEL) throw err;
+    console.warn(`[splice/ai] ${model} failed (${status}), using ${FALLBACK_MODEL}`);
     response = await withTransientRetry(request(FALLBACK_MODEL));
   }
   const text = response.text;
@@ -226,9 +229,10 @@ export function cosineSimilarity(a: number[], b: number[]): number {
 // Helpers
 // ---------------------------------------------------------------------------
 
-const RETRY_DELAY_MS = 2000;
+/** Waits before each retry on 5xx. gemini-helium returns 503 "high demand" often (seen live 2026-12-19). */
+const RETRY_DELAYS_MS = [1000, 3000];
 
-/** Retry once on 429 / 5xx; map everything else to GeminiError. */
+/** Retry on 5xx with backoff; map everything else to GeminiError. */
 async function withTransientRetry<R>(fn: () => Promise<R>): Promise<R> {
   for (let attempt = 0; ; attempt++) {
     try {
@@ -236,9 +240,11 @@ async function withTransientRetry<R>(fn: () => Promise<R>): Promise<R> {
     } catch (err) {
       if (err instanceof GeminiError) throw err;
       const status = err instanceof ApiError ? err.status : undefined;
-      const transient = status === 429 || (status !== undefined && status >= 500);
-      if (transient && attempt === 0) {
-        await new Promise((r) => setTimeout(r, RETRY_DELAY_MS));
+      // 429 is not retried here: free-tier per-minute quotas ask for ~1 min wait (gemini-helium allows
+      // only 5 requests/min), so callModel moves straight to FALLBACK_MODEL instead.
+      const transient = status !== undefined && status >= 500;
+      if (transient && attempt < RETRY_DELAYS_MS.length) {
+        await new Promise((r) => setTimeout(r, RETRY_DELAYS_MS[attempt]));
         continue;
       }
       const message = err instanceof Error ? err.message : String(err);

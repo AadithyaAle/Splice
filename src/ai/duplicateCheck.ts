@@ -1,6 +1,6 @@
 // P2: fast local similarity, then a Gemini judgment only for close matches → DuplicateResult.
 //
-// 1. Split the doc into candidate units (lines, 2-3 line windows, whole sections; sheet rows and cells).
+// 1. Split the doc into candidate units (headings, lines, 2-3 line windows, whole sections; sheet rows and cells).
 // 2. Score each unit locally: exact containment, 3-word shingle overlap, content-word overlap.
 // 3. best >= LIMITS.DUPLICATE_THRESHOLD → duplicate, no API call.
 //    best >= ASK_MODEL_FROM            → ask Gemini about the top few candidates.
@@ -80,6 +80,8 @@ function unitsOf(doc: ParsedDoc): Unit[] {
   for (const s of doc.sections ?? []) {
     const where = s.heading ? `section "${s.heading}"` : "top of document";
     const location = { sectionId: s.sectionId, startIndex: s.startIndex };
+    // The heading itself, so highlighting text that is already a heading is caught.
+    if (s.heading) units.push({ text: s.heading, where, location });
     const lines = s.text.split("\n").map(stripListMarker).filter(Boolean);
     lines.forEach((_, i) => {
       for (const n of [1, 2, 3]) if (i + n <= lines.length) units.push({ text: lines.slice(i, i + n).join(" "), where, location });
