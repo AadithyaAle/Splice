@@ -6,6 +6,7 @@
 import type { InsertResult, PlacementPlan } from "@shared/types";
 import { googleFetch } from "./auth";
 import { SHEETS, driveVersion, quoteSheet, url } from "./googleApi";
+import { recordInsert } from "./undoManager";
 
 export async function writeSheet(plan: PlacementPlan): Promise<InsertResult> {
   const fail = (status: "conflict" | "error", message: string): InsertResult => ({
@@ -42,7 +43,7 @@ export async function writeSheet(plan: PlacementPlan): Promise<InsertResult> {
     const rowIndex = rowFromRange(res.updates?.updatedRange);
     if (rowIndex === null) return fail("error", "Row was appended but its position is unknown, so it can't be undone.");
 
-    return {
+    const result: InsertResult = {
       status: "inserted",
       docId: plan.docId,
       planId: plan.planId,
@@ -50,6 +51,8 @@ export async function writeSheet(plan: PlacementPlan): Promise<InsertResult> {
       revisionAfter: await driveVersion(plan.docId),
       insertedRange: { sheetName, rowIndex },
     };
+    await recordInsert(result, "sheet");
+    return result;
   } catch (err) {
     return fail("error", err instanceof Error ? err.message : String(err));
   }

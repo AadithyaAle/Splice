@@ -9,6 +9,7 @@
 import type { InsertResult, PlacementPlan, TextStyle } from "@shared/types";
 import { GoogleApiError, googleFetch } from "./auth";
 import { DOCS, url } from "./googleApi";
+import { recordInsert } from "./undoManager";
 
 interface ParaInfo {
   startIndex?: number;
@@ -59,7 +60,7 @@ export async function writeDoc(plan: PlacementPlan): Promise<InsertResult> {
       },
     );
 
-    return {
+    const result: InsertResult = {
       status: "inserted",
       docId: plan.docId,
       planId: plan.planId,
@@ -67,6 +68,8 @@ export async function writeDoc(plan: PlacementPlan): Promise<InsertResult> {
       revisionAfter: res.writeControl?.requiredRevisionId,
       insertedRange: { startIndex: insertIndex, endIndex: insertIndex + formattedText.length },
     };
+    await recordInsert(result, "doc");
+    return result;
   } catch (err) {
     if (err instanceof GoogleApiError && err.status === 400 && /revision/i.test(err.message)) {
       return fail("conflict", "The document changed while inserting. Refresh the preview and try again.");

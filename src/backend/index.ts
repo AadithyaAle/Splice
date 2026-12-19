@@ -5,5 +5,5 @@ export { readDoc } from "./docsReader";
 export { readSheet } from "./sheetsReader";
 export { writeDoc } from "./docsWriter";
 export { writeSheet } from "./sheetsWriter";
-export { undoLast } from "./undoManager";
+export { undoLast, recordUndo } from "./undoManager";
 export * as storage from "./storage";
