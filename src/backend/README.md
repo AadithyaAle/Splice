@@ -66,7 +66,8 @@ The first run opens Google's consent window; afterwards it should log `ok` with 
 
 ## Testing checklist (real test Doc + Sheet)
 
-1. Load the extension, run `getToken(true)` once from the service worker console to sign in.
+0. Until the message router is wired, the service worker must import the test hook: add `import "@backend/devConsole";` at the top of `src/frontend/background.ts` (P1's file; local only, don't commit). Rebuild, reload, and call everything below as `await splice.<name>(...)` in the service worker console.
+1. Run `await splice.getToken(true)` once to sign in.
 2. `listDocs()` shows your test Doc and Sheet with samples.
 3. `readDoc(id)` / `readSheet(id)` return `revisionId` and raw data.
 4. Build a `PlacementPlan` by hand (see `src/shared/mocks/placementPlan.json`, swap in the real `docId` and `baseRevisionId`) and call `writeDoc` / `writeSheet`. Check surrounding formatting is unchanged.
