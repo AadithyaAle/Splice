@@ -1,0 +1,10 @@
+{
+  "docId": "doc_ml_notes",
+  "kind": "doc",
+  "title": "ML research notes",
+  "revisionId": "rev_100",
+  "sections": [
+    { "sectionId": "s1", "heading": "Transformers", "headingLevel": 2, "startIndex": 1, "endIndex": 120, "listStyle": "bullet", "text": "- Attention is all you need\n- Positional encoding" },
+    { "sectionId": "s2", "heading": "RAG", "headingLevel": 2, "startIndex": 120, "endIndex": 200, "listStyle": "bullet", "text": "- Combines search with generation" }
+  ]
+}

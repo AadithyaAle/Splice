@@ -1,0 +1,10 @@
+{
+  "entryId": "undo_001",
+  "docId": "doc_ml_notes",
+  "kind": "doc",
+  "planId": "plan_001",
+  "revisionBefore": "rev_100",
+  "revisionAfter": "rev_101",
+  "insertedRange": { "startIndex": 200, "endIndex": 258 },
+  "createdAt": "2026-12-19T12:01:00Z"
+}

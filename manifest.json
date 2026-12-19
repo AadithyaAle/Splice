@@ -1,0 +1,34 @@
+{
+  "manifest_version": 3,
+  "name": "Splice",
+  "version": "0.1.0",
+  "description": "Highlight web text and splice it into the right spot of a Google Doc or Sheet.",
+  "permissions": ["sidePanel", "storage", "identity", "activeTab", "scripting"],
+  "host_permissions": [
+    "https://docs.googleapis.com/*",
+    "https://sheets.googleapis.com/*",
+    "https://www.googleapis.com/*",
+    "https://generativelanguage.googleapis.com/*"
+  ],
+  "background": { "service_worker": "background.js", "type": "module" },
+  "side_panel": { "default_path": "src/frontend/sidepanel/index.html" },
+  "action": { "default_title": "Open Splice" },
+  "commands": {
+    "capture-selection": {
+      "suggested_key": { "default": "Ctrl+Shift+S", "mac": "Command+Shift+S" },
+      "description": "Send highlighted text to Splice"
+    },
+    "undo-last-insert": {
+      "suggested_key": { "default": "Ctrl+Shift+Z", "mac": "Command+Shift+Z" },
+      "description": "Undo the last Splice insert"
+    }
+  },
+  "oauth2": {
+    "client_id": "REPLACE_WITH_CHROME_EXTENSION_CLIENT_ID.apps.googleusercontent.com",
+    "scopes": [
+      "https://www.googleapis.com/auth/documents",
+      "https://www.googleapis.com/auth/spreadsheets",
+      "https://www.googleapis.com/auth/drive.metadata.readonly"
+    ]
+  }
+}

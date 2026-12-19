@@ -1,0 +1,4 @@
+[
+  { "docId": "doc_ml_notes", "title": "ML research notes", "kind": "doc", "textSample": "Transformers, RAG, evaluation...", "lastModified": "2026-12-18T09:00:00Z", "pinned": true, "url": "https://docs.google.com/document/d/doc_ml_notes", "score": 0.92, "reason": "Pinned; mentions RAG" },
+  { "docId": "sheet_sources", "title": "Sources tracker", "kind": "sheet", "textSample": "Title | URL | Topic | Date", "lastModified": "2026-12-17T15:30:00Z", "pinned": false, "url": "https://docs.google.com/spreadsheets/d/sheet_sources", "score": 0.41, "reason": "Tracks sources" }
+]

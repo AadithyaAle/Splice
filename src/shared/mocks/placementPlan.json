@@ -1,0 +1,10 @@
+{
+  "planId": "plan_001",
+  "snippetId": "snip_001",
+  "docId": "doc_ml_notes",
+  "kind": "doc",
+  "baseRevisionId": "rev_100",
+  "reason": "Snippet is about RAG; appended to the RAG bullet list.",
+  "citation": { "url": "https://example.com/rag-explained", "title": "RAG explained" },
+  "doc": { "sectionId": "s2", "insertIndex": 200, "formattedText": "Grounds model output in documents fetched at query time.", "style": "bullet" }
+}

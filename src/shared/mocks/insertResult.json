@@ -1,0 +1,8 @@
+{
+  "status": "inserted",
+  "docId": "doc_ml_notes",
+  "planId": "plan_001",
+  "revisionBefore": "rev_100",
+  "revisionAfter": "rev_101",
+  "insertedRange": { "startIndex": 200, "endIndex": 258 }
+}

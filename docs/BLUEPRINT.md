@@ -42,7 +42,7 @@ Every stage hands off a typed object defined once in `src/shared/types.ts`. No f
 1. **Capture** (frontend). The hotkey fires `chrome.commands`; the content script reads the selection plus page URL and title, and the service worker opens the Side Panel. Output: `CapturedSnippet`.
 2. **Rank** (backend → ai). Backend lists the user’s recent and pinned Docs/Sheets and fetches short text summaries. AI ranker scores them against the snippet. Output: `RankedDoc[]`, shown in DocList.
 3. **Parse and duplicate check** (backend → ai). User picks a doc; backend reads its full structure. AI parser normalizes it into sections or columns, and duplicateCheck compares the snippet against them. Output: `ParsedDoc` + `DuplicateResult`.
-4. **Placement preview** (ai → frontend). placementEngine calls Claude for the insertion point and formatted text, adding the citation if the toggle is on. Output: `PlacementPlan`, rendered by PreviewDiff and DuplicateAlert.
+4. **Placement preview** (ai → frontend). placementEngine calls Gemini for the insertion point and formatted text, adding the citation if the toggle is on. Output: `PlacementPlan`, rendered by PreviewDiff and DuplicateAlert.
 5. **Surgical write** (frontend → backend). On Approve (or Edit, then Approve), backend turns the plan into one Docs batchUpdate or one Sheets append and records the doc’s revision ID before and after. Output: `InsertResult`.
 6. **Undo** (frontend → backend). The Undo hotkey or button pulls the latest `UndoEntry` from storage, checks the doc is still at the recorded revision, and applies the inverse operation. Output: `InsertResult` with status reverted.
 
@@ -100,7 +100,7 @@ splice/
     │       └── styles.css         P1   Tailwind entry
     ├── ai/                        P2
     │   ├── index.ts               P2   Public API of the AI folder (only file others call)
-    │   ├── claudeClient.ts        P2   Claude API calls with structured JSON output
+    │   ├── geminiClient.ts        P2   Gemini API calls with structured JSON output
     │   ├── ranker.ts              P2   Embeddings + keyword scoring → RankedDoc[]
     │   ├── parser.ts              P2   Raw Doc/Sheet → ParsedDoc sections or columns
     │   ├── duplicateCheck.ts      P2   Similarity check → DuplicateResult
@@ -128,7 +128,7 @@ Each person can build and test their whole slice with zero dependence on the oth
 | Role | Owned folder | Assigned features | Independent testing method |
 | --- | --- | --- | --- |
 | Person 1: Frontend and extension | `src/frontend/` + `manifest.json` (also Vite and Tailwind config) | Hotkeys (capture, undo), text capture, Side Panel UI, DocList, PreviewDiff, CitationToggle, DuplicateAlert | Load the unpacked extension; stub the message bus to return mock JSON matching `types.ts`; click through every screen state, including duplicate warning and undo |
-| Person 2: AI / LLM engine | `src/ai/` | ranker, parser, duplicateCheck, placementEngine, prompts, Claude client | Run each module locally against sample .txt/.json docs in `ai/fixtures/`; assert outputs validate against `types.ts` shapes; check placement on 10+ varied snippets |
+| Person 2: AI / LLM engine | `src/ai/` | ranker, parser, duplicateCheck, placementEngine, prompts, Gemini client | Run each module locally against sample .txt/.json docs in `ai/fixtures/`; assert outputs validate against `types.ts` shapes; check placement on 10+ varied snippets |
 | Person 3: Backend and integrations | `src/backend/` | OAuth, Drive listing, Docs/Sheets read, surgical write, undoManager, storage | Use hardcoded snippets and hardcoded `PlacementPlan`s against a real test Doc and test Sheet; confirm formatting is untouched and undo restores the exact prior state |
 
 Each role below is a ready-to-start task list, in build order. Tick tasks off as you go; “Done when” is the bar for your independent test.
@@ -171,9 +171,9 @@ Each role below is a ready-to-start task list, in build order. Tick tasks off as
 
 **Owns:** `src/ai/`. **Branch:** `branch-ai`.
 
-**Phase 1: Claude client**
+**Phase 1: Gemini client**
 
-- [ ] `claudeClient.ts`: one function that sends a prompt plus a JSON schema and returns parsed, validated JSON; retry once on invalid output.
+- [ ] `geminiClient.ts`: one function that sends a prompt plus a JSON schema and returns parsed, validated JSON; retry once on invalid output.
 - [ ] Read the API key from config, never hardcode it; agree with P3 on where it is stored.
 
 **Phase 2: Smart doc ranking**
@@ -185,7 +185,7 @@ Each role below is a ready-to-start task list, in build order. Tick tasks off as
 **Phase 3: Parsing and duplicates**
 
 - [ ] `parser.ts`: turn a raw Doc read into sections (heading, paragraphs, list style, start/end index) and a raw Sheet read into columns (headers, sample rows).
-- [ ] `duplicateCheck.ts`: fast local similarity pass, then a Claude judgment only for close matches; return `DuplicateResult` with the matching text and location.
+- [ ] `duplicateCheck.ts`: fast local similarity pass, then a Gemini judgment only for close matches; return `DuplicateResult` with the matching text and location.
 
 **Phase 4: Placement and formatting**
 

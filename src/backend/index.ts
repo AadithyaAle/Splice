@@ -1,0 +1,9 @@
+// P3: public API of the backend folder.
+export { getToken } from "./auth";
+export { listDocs } from "./driveList";
+export { readDoc } from "./docsReader";
+export { readSheet } from "./sheetsReader";
+export { writeDoc } from "./docsWriter";
+export { writeSheet } from "./sheetsWriter";
+export { undoLast } from "./undoManager";
+export * as storage from "./storage";
