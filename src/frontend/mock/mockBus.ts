@@ -59,8 +59,9 @@ export async function mockSend<A extends Action>(action: A, payload: RequestOf<A
           : mocks.duplicateResult;
       case "PLAN_PLACEMENT": {
         if (p.doc.kind === "sheet") return sheetPlan(p.includeCitation);
-        const plan = { ...mocks.placementPlan };
+        const plan = structuredClone(mocks.placementPlan);
         if (!p.includeCitation) delete plan.citation;
+        else if (plan.doc && plan.citation) plan.doc.formattedText += ` (Source: ${plan.citation.title}, ${plan.citation.url})`;
         return plan;
       }
       case "INSERT": {

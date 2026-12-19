@@ -104,12 +104,19 @@ export default function App() {
 
   const changeCitation = async (enabled: boolean) => {
     setCitationOn(enabled);
-    // Apply to the current preview locally; no need to ask the AI again.
-    if (plan && snippet && state === "preview") {
-      setPlan({ ...plan, citation: enabled ? { url: snippet.pageUrl, title: snippet.pageTitle } : undefined });
+    send("SET_CITATION_TOGGLE", { enabled })
+      .catch((e) => showToast("error", `Couldn't save the citation setting. ${errMsg(e)}`));
+    // The citation is baked into the plan's text by the AI, so ask for a fresh plan.
+    if (plan && snippet && parsed && state === "preview") {
+      const my = ++run.current;
+      setBusy(true);
+      try {
+        const p = await send("PLAN_PLACEMENT", { snippet, doc: parsed, includeCitation: enabled });
+        if (my === run.current) setPlan(p);
+      } catch (e) {
+        if (my === run.current) { setCitationOn(!enabled); showToast("error", `Couldn't update the preview. ${errMsg(e)}`); }
+      } finally { if (my === run.current) setBusy(false); }
     }
-    try { await send("SET_CITATION_TOGGLE", { enabled }); }
-    catch (e) { showToast("error", `Couldn't save the citation setting. ${errMsg(e)}`); }
   };
 
   const approve = async (p: PlacementPlan) => {

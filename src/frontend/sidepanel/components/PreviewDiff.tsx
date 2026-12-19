@@ -1,4 +1,5 @@
 // P1: before/after view of the insertion with Approve, Edit (inline) and Undo.
+// formattedText is shown verbatim: the AI already appended any citation, without list markers.
 import { useEffect, useState } from "react";
 import type { ParsedDoc, PlacementPlan, TextStyle } from "@shared/types";
 
@@ -7,10 +8,6 @@ function prefix(style: TextStyle) {
   if (style === "numbered") return "1. ";
   if (style.startsWith("heading")) return "#".repeat(Number(style.slice(7))) + " ";
   return "";
-}
-
-function citationText(plan: PlacementPlan) {
-  return plan.citation ? ` (Source: ${plan.citation.title || plan.citation.url})` : "";
 }
 
 type Props = {
@@ -73,7 +70,7 @@ function DocDiff({ doc, plan, editing, onEdit }: { doc: ParsedDoc; plan: Placeme
         {editing ? (
           <textarea value={d.formattedText} onChange={(e) => onEdit(e.target.value)} rows={3} className="w-full rounded border border-green-300 bg-white p-1 font-mono" data-testid="edit-text" />
         ) : (
-          <>{prefix(d.style)}{d.formattedText}<span className="text-green-700">{citationText(plan)}</span></>
+          <>{prefix(d.style)}{d.formattedText}</>
         )}
       </div>
     </div>
