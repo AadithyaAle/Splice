@@ -37,8 +37,8 @@
     },
     "undo-last-insert": {
       "suggested_key": {
-        "default": "Ctrl+Shift+Z",
-        "mac": "Command+Shift+Z"
+        "default": "Alt+Shift+U",
+        "mac": "Command+Shift+U"
       },
       "description": "Undo the last Splice insert"
     }

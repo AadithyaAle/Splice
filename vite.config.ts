@@ -6,7 +6,9 @@ import { fileURLToPath } from "node:url";
 
 const r = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 
-// Multi-entry MV3 build: service worker, content script and Side Panel.
+// Multi-entry MV3 build: service worker and Side Panel. The content script
+// (content/captureSelection.ts) is bundled into the worker and injected with
+// chrome.scripting.executeScript({ func }), so it needs no entry of its own.
 
 // Emits manifest.json into dist/ so dist/ can be loaded unpacked as-is.
 // Paths inside manifest.json are relative to dist/.
@@ -38,7 +40,6 @@ export default defineConfig({
     rollupOptions: {
       input: {
         background: r("./src/frontend/background.ts"),
-        captureSelection: r("./src/frontend/content/captureSelection.ts"),
         sidepanel: r("./src/frontend/sidepanel/index.html"),
       },
       output: { entryFileNames: "[name].js" },
