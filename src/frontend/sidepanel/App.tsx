@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { MOCK_MODE } from "@shared/constants";
 import type { CapturedSnippet, DuplicateResult, ParsedDoc, PlacementPlan, RankedDoc } from "@shared/types";
 import { onCaptureChange, readLastCapture, writeLastCapture, type CaptureState } from "../capture/captureState";
+import { onUndoNotice } from "../capture/undoState";
 import { useMessageBus } from "./hooks/useMessageBus";
 import SnippetCard from "./components/SnippetCard";
 import CitationToggle from "./components/CitationToggle";
@@ -132,6 +133,12 @@ export default function App() {
       showToast("error", `Undo failed. ${errMsg(e)}`);
     } finally { setBusy(false); }
   };
+
+  // Undo run from the hotkey (Alt+Shift+U) while the panel is open.
+  useEffect(() => onUndoNotice(({ result: r }) => {
+    if (r.status === "reverted") { setState((st) => (st === "inserted" ? "undone" : st)); showToast("undo", "Insert undone."); }
+    else showToast(r.status === "conflict" ? "warning" : "error", r.message ?? `Undo ${r.status}.`);
+  }), [showToast]);
 
   const backToDocs = () => { run.current++; setPlan(null); setDuplicate(null); setState("choosing"); };
   const useSample = async () => setCapture(await (async () => {
