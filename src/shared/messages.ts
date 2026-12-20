@@ -1,6 +1,7 @@
 // LOCKED: message-bus action names and the payload/response map.
 import type {
   CapturedSnippet,
+  DocKind,
   DocSummary,
   DuplicateResult,
   InsertResult,
@@ -13,6 +14,7 @@ import type {
 export const Actions = {
   CAPTURE_SNIPPET: "CAPTURE_SNIPPET",
   LIST_DOCS: "LIST_DOCS",
+  CREATE_DOC: "CREATE_DOC",
   RANK_DOCS: "RANK_DOCS",
   PARSE_DOC: "PARSE_DOC",
   CHECK_DUPLICATE: "CHECK_DUPLICATE",
@@ -31,6 +33,7 @@ export type Action = (typeof Actions)[keyof typeof Actions];
 export interface MessageMap {
   CAPTURE_SNIPPET: { req: { tabId?: number }; res: CapturedSnippet };
   LIST_DOCS: { req: Record<string, never>; res: DocSummary[] };
+  CREATE_DOC: { req: { title: string; kind: DocKind }; res: DocSummary };
   RANK_DOCS: { req: { snippet: CapturedSnippet; docs: DocSummary[] }; res: RankedDoc[] };
   PARSE_DOC: { req: { docId: string }; res: ParsedDoc };
   CHECK_DUPLICATE: { req: { snippet: CapturedSnippet; doc: ParsedDoc }; res: DuplicateResult };
