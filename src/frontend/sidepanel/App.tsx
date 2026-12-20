@@ -71,7 +71,7 @@ export type FlowState = "idle" | "captured" | "choosing" | "preview" | "inserted
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export default function App() {
-  const { send, createDoc } = useMessageBus();
+  const { send } = useMessageBus();
   const [state, setState] = useState<FlowState>("idle");
   const [loadingText, setLoadingText] = useState("");
   const [error, setError] = useState<{ text: string; retry?: () => void } | null>(null);
@@ -152,7 +152,7 @@ export default function App() {
     const my = ++run.current;
     loading(`Creating “${title}”…`);
     try {
-      const doc = await createDoc({ title, kind: "doc" });
+      const doc = await send("CREATE_DOC", { title, kind: "doc" });
       if (my !== run.current) return;
       const ranked: RankedDoc = { ...doc, score: 1, reason: "New doc" };
       setDocs((all) => [ranked, ...all.filter((d) => d.docId !== doc.docId)]);

@@ -5,14 +5,13 @@
 import { mocks } from "@shared/mocks";
 import type { Action, RequestOf, ResponseOf } from "@shared/messages";
 import type { DocSummary, InsertResult, ParsedDoc, PlacementPlan } from "@shared/types";
-import { CREATE_DOC, type CreateDocReq } from "../pending/createDoc";
 
 const params = new URLSearchParams(typeof location !== "undefined" ? location.search : "");
 let pins = new Set(mocks.docSummaries.filter((d) => d.pinned).map((d) => d.docId));
 let citation = true;
 const created = new Map<string, DocSummary>(); // docs made with CREATE_DOC in this session
 
-export function mockCreateDoc({ title, kind }: CreateDocReq): DocSummary {
+function mockCreateDoc({ title, kind }: RequestOf<"CREATE_DOC">): DocSummary {
   const docId = `new_${created.size + 1}`;
   const doc: DocSummary = { docId, title, kind, textSample: "", lastModified: new Date().toISOString(), pinned: false, url: `https://docs.google.com/document/d/${docId}` };
   created.set(docId, doc);
@@ -51,7 +50,6 @@ const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export async function mockSend<A extends Action>(action: A, payload: RequestOf<A>): Promise<ResponseOf<A>> {
   await delay(250);
   if (params.get("fail") === action) throw new Error(`Mock failure for ${action}`);
-  if ((action as string) === CREATE_DOC) return mockCreateDoc(payload as unknown as CreateDocReq) as unknown as ResponseOf<A>;
   const p = payload as any;
   const out = ((): unknown => {
     switch (action) {
@@ -100,6 +98,8 @@ export async function mockSend<A extends Action>(action: A, payload: RequestOf<A
         return params.get("undo") === "conflict"
           ? { ...mocks.insertResult, status: "conflict", message: "The doc was edited after the insert, so it wasn't undone." }
           : { ...mocks.insertResult, status: "reverted" };
+      case "CREATE_DOC":
+        return mockCreateDoc(p);
       case "GET_PINS":
         return [...pins];
       case "SET_PIN":
