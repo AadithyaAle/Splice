@@ -17,11 +17,10 @@ type Props = {
   busy?: boolean;
   onApprove: (plan: PlacementPlan) => void;
   onUndo: () => void;
-  onBack: () => void;
   docUrl?: string;
 };
 
-export default function PreviewDiff({ plan, doc, mode, busy, onApprove, onUndo, onBack, docUrl }: Props) {
+export default function PreviewDiff({ plan, doc, mode, busy, onApprove, onUndo, docUrl }: Props) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(plan);
   useEffect(() => setDraft(plan), [plan]);
@@ -33,7 +32,6 @@ export default function PreviewDiff({ plan, doc, mode, busy, onApprove, onUndo, 
         <h2 className="truncate font-medium text-gray-900">{doc.title}</h2>
         <span className="flex shrink-0 gap-3 text-xs">
           {docUrl && <a href={docUrl} target="_blank" rel="noreferrer" className="text-blue-700 hover:underline" data-testid="open-doc">Open {doc.kind === "sheet" ? "sheet" : "doc"} ↗</a>}
-          {mode === "preview" && <button type="button" onClick={onBack} className="text-blue-700 hover:underline" data-testid="back">Change doc</button>}
         </span>
       </div>
       <p className="text-xs text-gray-500">{plan.reason}</p>

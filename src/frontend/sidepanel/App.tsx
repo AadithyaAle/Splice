@@ -207,7 +207,8 @@ export default function App() {
     else showToast(r.status === "conflict" ? "warning" : "error", r.message ?? `Undo ${r.status}.`);
   }), [showToast]);
 
-  const backToDocs = () => { run.current++; setPlan(null); setDuplicate(null); setState("choosing"); };
+  const backToDocs = () => { run.current++; setBusy(false); setPlan(null); setParsed(null); setPicked(null); setDuplicate(null); setError(null); setState("choosing"); };
+  const canGoBack = docs.length > 0 && (state === "preview" || state === "inserted" || state === "undone" || state === "error" || (state === "loading" && !!snippet));
   const useSample = async () => setCapture(await (async () => {
     const s = await send("CAPTURE_SNIPPET", {});
     const st: CaptureState = { ok: true, snippet: s, truncated: false, at: new Date().toISOString() };
@@ -236,6 +237,12 @@ export default function App() {
         {snippet && state !== "idle" && <SnippetCard snippet={snippet} truncated={capture?.ok && capture.truncated} />}
         {snippet && state !== "idle" && <CitationToggle enabled={citationOn} onChange={changeCitation} disabled={state === "inserted" || busy} />}
 
+        {canGoBack && (
+          <button type="button" onClick={backToDocs} disabled={busy} className="flex items-center gap-1 text-sm font-medium text-blue-700 hover:underline disabled:opacity-50" data-testid="back-to-docs">
+            <span aria-hidden>←</span> Choose another doc
+          </button>
+        )}
+
         {(state === "loading" || state === "captured") && (
           <p className="flex items-center gap-2 text-gray-600" data-testid="loading">
             <span className="h-3 w-3 animate-spin rounded-full border-2 border-blue-600 border-t-transparent" />
@@ -255,13 +262,12 @@ export default function App() {
         )}
 
         {(state === "preview" || state === "inserted") && !duplicate && parsed && plan && (
-          <PreviewDiff plan={plan} doc={parsed} mode={state} busy={busy} onApprove={approve} onUndo={undo} onBack={backToDocs} docUrl={picked?.url} />
+          <PreviewDiff plan={plan} doc={parsed} mode={state} busy={busy} onApprove={approve} onUndo={undo} docUrl={picked?.url} />
         )}
 
         {state === "undone" && (
           <section className="rounded-lg border border-gray-200 bg-white p-3" data-testid="undone">
             <p>The insert was undone and the doc is back to how it was.</p>
-            <button type="button" onClick={() => setState("choosing")} className="mt-2 text-blue-700 hover:underline">Put it somewhere else</button>
           </section>
         )}
 
