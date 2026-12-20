@@ -72,3 +72,7 @@ The first run opens Google's consent window; afterwards it should log `ok` with 
 3. `readDoc(id)` / `readSheet(id)` return `revisionId` and raw data.
 4. Build a `PlacementPlan` by hand (see `src/shared/mocks/placementPlan.json`, swap in the real `docId` and `baseRevisionId`) and call `writeDoc` / `writeSheet`. Check surrounding formatting is unchanged.
 5. `undoLast()` restores the exact previous state. Edit the doc after an insert and confirm undo returns `conflict` instead.
+
+## Create a doc
+
+`createDoc(title, kind = "doc")` creates an empty Google Doc (`documents.create`) or Sheet (`spreadsheets.create`) in the user's Drive and returns it as a `DocSummary` (`pinned: false`, empty `textSample`). A blank title becomes "Untitled Splice doc". The panel can pass the result straight to `PARSE_DOC`; an empty Doc gets the snippet at the top. Wiring it to the panel needs a `CREATE_DOC` message in `src/shared/messages.ts` (pending team OK).
