@@ -66,6 +66,7 @@ const real: Handlers = {
     await rememberKinds(docs);
     return docs;
   }),
+  CREATE_DOC: (req) => routeCreateDoc(req),
   RANK_DOCS: ({ snippet, docs }) => ai.rankDocs(snippet, docs),
   PARSE_DOC: withSignIn(async ({ docId }) => {
     const raw = (await kindOf(docId)) === "sheet" ? await backend.readSheet(docId) : await backend.readDoc(docId);
