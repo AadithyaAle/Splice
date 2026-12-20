@@ -4,11 +4,20 @@
 // ?undo=conflict makes undo report a conflict.
 import { mocks } from "@shared/mocks";
 import type { Action, RequestOf, ResponseOf } from "@shared/messages";
-import type { InsertResult, ParsedDoc, PlacementPlan } from "@shared/types";
+import type { DocSummary, InsertResult, ParsedDoc, PlacementPlan } from "@shared/types";
+import { CREATE_DOC, type CreateDocReq } from "../pending/createDoc";
 
 const params = new URLSearchParams(typeof location !== "undefined" ? location.search : "");
 let pins = new Set(mocks.docSummaries.filter((d) => d.pinned).map((d) => d.docId));
 let citation = true;
+const created = new Map<string, DocSummary>(); // docs made with CREATE_DOC in this session
+
+export function mockCreateDoc({ title, kind }: CreateDocReq): DocSummary {
+  const docId = `new_${created.size + 1}`;
+  const doc: DocSummary = { docId, title, kind, textSample: "", lastModified: new Date().toISOString(), pinned: false, url: `https://docs.google.com/document/d/${docId}` };
+  created.set(docId, doc);
+  return doc;
+}
 
 const sheetParsed: ParsedDoc = {
   docId: "sheet_sources",
@@ -42,23 +51,39 @@ const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export async function mockSend<A extends Action>(action: A, payload: RequestOf<A>): Promise<ResponseOf<A>> {
   await delay(250);
   if (params.get("fail") === action) throw new Error(`Mock failure for ${action}`);
+  if ((action as string) === CREATE_DOC) return mockCreateDoc(payload as unknown as CreateDocReq) as unknown as ResponseOf<A>;
   const p = payload as any;
   const out = ((): unknown => {
     switch (action) {
       case "CAPTURE_SNIPPET":
         return { ...mocks.capturedSnippet, capturedAt: new Date().toISOString() };
       case "LIST_DOCS":
-        return mocks.docSummaries.map((d) => ({ ...d, pinned: pins.has(d.docId) }));
+        if (params.get("empty")) return [];
+        return [...created.values(), ...mocks.docSummaries].map((d) => ({ ...d, pinned: pins.has(d.docId) }));
       case "RANK_DOCS":
-        return mocks.rankedDocs.map((d) => ({ ...d, pinned: pins.has(d.docId) }));
-      case "PARSE_DOC":
+        if (params.get("empty")) return [];
+        return [...[...created.values()].map((d) => ({ ...d, score: 0.2, reason: "Created with Splice" })), ...mocks.rankedDocs].map((d) => ({ ...d, pinned: pins.has(d.docId) }));
+      case "PARSE_DOC": {
+        const fresh = created.get(p.docId);
+        if (fresh) return { docId: fresh.docId, kind: "doc", title: fresh.title, revisionId: "rev_new", sections: [] } satisfies ParsedDoc;
         return p.docId === "sheet_sources" ? sheetParsed : mocks.parsedDoc;
+      }
       case "CHECK_DUPLICATE":
         return params.get("dup")
           ? { isDuplicate: true, similarity: 0.91, matchText: "- Combines search with generation", matchLocation: { sectionId: "s2" } }
           : mocks.duplicateResult;
       case "PLAN_PLACEMENT": {
         if (p.doc.kind === "sheet") return sheetPlan(p.includeCitation);
+        if (!p.doc.sections?.length) {
+          const s = p.snippet;
+          const cite = p.includeCitation ? ` (Source: ${s.pageTitle}, ${s.pageUrl})` : "";
+          return {
+            planId: "plan_new", snippetId: s.id, docId: p.doc.docId, kind: "doc", baseRevisionId: p.doc.revisionId,
+            reason: "New doc, so the snippet starts it off.",
+            ...(p.includeCitation && { citation: { url: s.pageUrl, title: s.pageTitle } }),
+            doc: { sectionId: "", insertIndex: 1, formattedText: s.text + cite, style: "paragraph" },
+          } satisfies PlacementPlan;
+        }
         const plan = structuredClone(mocks.placementPlan);
         if (!p.includeCitation) delete plan.citation;
         else if (plan.doc && plan.citation) plan.doc.formattedText += ` (Source: ${plan.citation.title}, ${plan.citation.url})`;

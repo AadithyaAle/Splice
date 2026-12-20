@@ -1,4 +1,6 @@
 // P1: ranked Docs/Sheets with icon, score hint and pin button. Pinned docs stay on top.
+// Ends with "Create a new doc" for when nothing fits.
+import { useState } from "react";
 import type { RankedDoc } from "@shared/types";
 
 function scoreHint(score: number) {
@@ -11,8 +13,52 @@ export function sortDocs(docs: RankedDoc[]): RankedDoc[] {
   return [...docs].sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.score - a.score);
 }
 
-export default function DocList({ docs, onPick, onTogglePin }: { docs: RankedDoc[]; onPick: (d: RankedDoc) => void; onTogglePin: (d: RankedDoc) => void }) {
-  if (!docs.length) return <p className="text-sm text-gray-500">No Docs or Sheets found in your Drive.</p>;
+type Props = {
+  docs: RankedDoc[];
+  onPick: (d: RankedDoc) => void;
+  onTogglePin: (d: RankedDoc) => void;
+  onCreate: (title: string) => void;
+  suggestedTitle: string;
+};
+
+export default function DocList({ docs, onPick, onTogglePin, onCreate, suggestedTitle }: Props) {
+  return (
+    <div className="space-y-2">
+      {docs.length ? <Docs docs={docs} onPick={onPick} onTogglePin={onTogglePin} /> : <p className="text-sm text-gray-500" data-testid="no-docs">No Docs or Sheets in your Drive yet. Start one below.</p>}
+      <CreateDoc onCreate={onCreate} suggestedTitle={suggestedTitle} startOpen={!docs.length} />
+    </div>
+  );
+}
+
+function CreateDoc({ onCreate, suggestedTitle, startOpen }: { onCreate: (title: string) => void; suggestedTitle: string; startOpen: boolean }) {
+  const [open, setOpen] = useState(startOpen);
+  const [title, setTitle] = useState(suggestedTitle);
+  if (!open) {
+    return (
+      <button type="button" onClick={() => setOpen(true)} className="flex w-full items-center gap-2 rounded-lg border border-dashed border-gray-300 p-2 text-left text-blue-700 hover:border-blue-400 hover:bg-blue-50" data-testid="create-doc">
+        <span aria-hidden className="flex h-8 w-8 items-center justify-center rounded bg-blue-50 text-lg font-semibold">+</span>
+        Create a new doc
+      </button>
+    );
+  }
+  const clean = title.trim();
+  return (
+    <form
+      onSubmit={(e) => { e.preventDefault(); if (clean) onCreate(clean); }}
+      className="space-y-2 rounded-lg border border-blue-300 bg-white p-3"
+      data-testid="create-doc-form"
+    >
+      <label className="block text-xs font-medium text-gray-600" htmlFor="new-doc-title">New Google Doc title</label>
+      <input id="new-doc-title" autoFocus value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} className="w-full rounded border border-gray-300 px-2 py-1 focus:border-blue-500 focus:outline-none" data-testid="create-doc-title" />
+      <div className="flex gap-2">
+        <button type="submit" disabled={!clean} className="rounded bg-blue-600 px-3 py-1 font-medium text-white hover:bg-blue-700 disabled:opacity-50" data-testid="create-doc-submit">Create and add</button>
+        <button type="button" onClick={() => setOpen(false)} className="rounded border border-gray-300 bg-white px-3 py-1 hover:bg-gray-50">Cancel</button>
+      </div>
+    </form>
+  );
+}
+
+function Docs({ docs, onPick, onTogglePin }: { docs: RankedDoc[]; onPick: (d: RankedDoc) => void; onTogglePin: (d: RankedDoc) => void }) {
   return (
     <ul className="space-y-2" data-testid="doc-list">
       {sortDocs(docs).map((d) => {

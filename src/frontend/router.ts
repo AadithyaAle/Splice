@@ -5,7 +5,8 @@ import * as backend from "@backend/index";
 import { MOCK_MODE } from "@shared/constants";
 import type { Action, RequestOf, ResponseOf } from "@shared/messages";
 import type { DocKind } from "@shared/types";
-import { mockSend } from "./mock/mockBus";
+import { mockCreateDoc, mockSend } from "./mock/mockBus";
+import { CREATE_DOC, type CreateDocReq, type CreateDocRes } from "./pending/createDoc";
 
 type Handlers = { [A in Exclude<Action, "CAPTURE_SNIPPET">]: (req: RequestOf<A>) => Promise<ResponseOf<A>> };
 
@@ -89,4 +90,17 @@ export function route<A extends Exclude<Action, "CAPTURE_SNIPPET">>(action: A, r
 
 export function isRoutable(action: unknown): action is Exclude<Action, "CAPTURE_SNIPPET"> {
   return typeof action === "string" && action in real;
+}
+
+/** TEMPORARY: CREATE_DOC until it is in messages.ts and backend.createDoc exists on main. */
+type BackendWithCreate = typeof backend & { createDoc?: (title: string, kind: DocKind) => Promise<CreateDocRes> };
+export function isCreateDoc(action: unknown): boolean {
+  return action === CREATE_DOC;
+}
+export async function routeCreateDoc(req: CreateDocReq): Promise<CreateDocRes> {
+  if (MOCK_MODE) return mockCreateDoc(req);
+  const create = need((backend as BackendWithCreate).createDoc, "createDoc");
+  const doc = await withSignIn(() => create(req.title, req.kind))(undefined);
+  await rememberKinds([doc]);
+  return doc;
 }

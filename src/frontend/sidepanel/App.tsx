@@ -71,12 +71,13 @@ export type FlowState = "idle" | "captured" | "choosing" | "preview" | "inserted
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export default function App() {
-  const { send } = useMessageBus();
+  const { send, createDoc } = useMessageBus();
   const [state, setState] = useState<FlowState>("idle");
   const [loadingText, setLoadingText] = useState("");
   const [error, setError] = useState<{ text: string; retry?: () => void } | null>(null);
   const [capture, setCapture] = useState<CaptureState | null>(null);
   const [docs, setDocs] = useState<RankedDoc[]>([]);
+  const [listed, setListed] = useState(false); // the doc list has loaded for this capture
   const [parsed, setParsed] = useState<ParsedDoc | null>(null);
   const [duplicate, setDuplicate] = useState<DuplicateResult | null>(null);
   const [plan, setPlan] = useState<PlacementPlan | null>(null);
@@ -109,6 +110,7 @@ export default function App() {
       const ranked = await send("RANK_DOCS", { snippet: s, docs: list });
       if (my !== run.current) return;
       setDocs(ranked);
+      setListed(true);
       setState("choosing");
     } catch (e) {
       if (my === run.current) fail(`Couldn't load your Docs and Sheets. ${errMsg(e)}`, () => loadDocs(s));
@@ -117,7 +119,7 @@ export default function App() {
 
   // New capture → reset the flow and start ranking.
   useEffect(() => {
-    setPlan(null); setParsed(null); setDuplicate(null); setError(null);
+    setPlan(null); setParsed(null); setDuplicate(null); setError(null); setListed(false);
     if (!capture) { setState("idle"); return; }
     if (!capture.ok) { run.current++; setState("idle"); return; }
     void loadDocs(capture.snippet);
@@ -143,6 +145,20 @@ export default function App() {
       setState("preview");
     } catch (e) {
       if (my === run.current) fail(`Couldn't prepare the preview. ${errMsg(e)}`, () => pickDoc(d));
+    }
+  };
+
+  const createAndPick = async (title: string) => {
+    const my = ++run.current;
+    loading(`Creating “${title}”…`);
+    try {
+      const doc = await createDoc({ title, kind: "doc" });
+      if (my !== run.current) return;
+      const ranked: RankedDoc = { ...doc, score: 1, reason: "New doc" };
+      setDocs((all) => [ranked, ...all.filter((d) => d.docId !== doc.docId)]);
+      await pickDoc(ranked);
+    } catch (e) {
+      if (my === run.current) fail(`Couldn't create the doc. ${errMsg(e)}`, () => createAndPick(title));
     }
   };
 
@@ -207,7 +223,8 @@ export default function App() {
     else showToast(r.status === "conflict" ? "warning" : "error", r.message ?? `Undo ${r.status}.`);
   }), [showToast]);
 
-  const backToDocs = () => { run.current++; setPlan(null); setDuplicate(null); setState("choosing"); };
+  const backToDocs = () => { run.current++; setBusy(false); setPlan(null); setParsed(null); setPicked(null); setDuplicate(null); setError(null); setState("choosing"); };
+  const canGoBack = listed && (state === "preview" || state === "inserted" || state === "undone" || state === "error" || (state === "loading" && !!snippet));
   const useSample = async () => setCapture(await (async () => {
     const s = await send("CAPTURE_SNIPPET", {});
     const st: CaptureState = { ok: true, snippet: s, truncated: false, at: new Date().toISOString() };
@@ -236,6 +253,12 @@ export default function App() {
         {snippet && state !== "idle" && <SnippetCard snippet={snippet} truncated={capture?.ok && capture.truncated} />}
         {snippet && state !== "idle" && <CitationToggle enabled={citationOn} onChange={changeCitation} disabled={state === "inserted" || busy} />}
 
+        {canGoBack && (
+          <button type="button" onClick={backToDocs} disabled={busy} className="flex items-center gap-1 text-sm font-medium text-blue-700 hover:underline disabled:opacity-50" data-testid="back-to-docs">
+            <span aria-hidden>←</span> Choose another doc
+          </button>
+        )}
+
         {(state === "loading" || state === "captured") && (
           <p className="flex items-center gap-2 text-gray-600" data-testid="loading">
             <span className="h-3 w-3 animate-spin rounded-full border-2 border-blue-600 border-t-transparent" />
@@ -246,7 +269,7 @@ export default function App() {
         {state === "choosing" && (
           <>
             <h2 className="font-medium text-gray-900">Where should it go?</h2>
-            <DocList docs={docs} onPick={pickDoc} onTogglePin={togglePin} />
+            <DocList docs={docs} onPick={pickDoc} onTogglePin={togglePin} onCreate={createAndPick} suggestedTitle={snippet?.pageTitle ? `Notes: ${snippet.pageTitle}`.slice(0, 120) : "Splice notes"} />
           </>
         )}
 
@@ -255,13 +278,12 @@ export default function App() {
         )}
 
         {(state === "preview" || state === "inserted") && !duplicate && parsed && plan && (
-          <PreviewDiff plan={plan} doc={parsed} mode={state} busy={busy} onApprove={approve} onUndo={undo} onBack={backToDocs} docUrl={picked?.url} />
+          <PreviewDiff plan={plan} doc={parsed} mode={state} busy={busy} onApprove={approve} onUndo={undo} docUrl={picked?.url} />
         )}
 
         {state === "undone" && (
           <section className="rounded-lg border border-gray-200 bg-white p-3" data-testid="undone">
             <p>The insert was undone and the doc is back to how it was.</p>
-            <button type="button" onClick={() => setState("choosing")} className="mt-2 text-blue-700 hover:underline">Put it somewhere else</button>
           </section>
         )}
 

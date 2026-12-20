@@ -1,13 +1,15 @@
 # Splice
 
-**Send highlighted web text to the right spot in your Google Docs and Sheets, neatly formatted and previewed before it lands.**
+**Highlight it. Splice it. Done.**
 
-Splice is a Chrome extension for people who research on the web and write in Google Docs or Sheets. Instead of copying a quote, hunting for the right doc, scrolling to the right section and fixing the formatting, you highlight the text and press one shortcut. Splice works out where it belongs, shows you exactly what will change, and inserts it only when you approve.
+Splice is a Chrome extension that files what you find on the web into the right place in your Google Docs and Sheets. Highlight a passage and press one shortcut. Splice picks the best doc, finds the right section, matches the formatting, and shows you a preview. Nothing changes until you approve, and one key takes it back.
+
+Fewer tabs, no copy-paste, and notes that stay tidy.
 
 ## How it works
 
 1. **Highlight** text on any web page and press `Ctrl+Shift+S` (`Cmd+Shift+S` on Mac), or right-click and choose **Send to Splice**.
-2. **Pick a destination.** The Splice side panel opens with your Google Docs and Sheets, ranked so the most relevant one is on top.
+2. **Pick a destination.** The Splice side panel opens with your Google Docs and Sheets, ranked so the most relevant one is on top. Nothing fits? Create a new doc right from the panel, and use **Choose another doc** to switch at any point.
 3. **Review the preview.** Splice finds the best place for the snippet, reformats it to match the surrounding content, and shows the change in context. It also warns you if similar text is already there.
 4. **Approve.** Splice inserts the text precisely, without touching the rest of your document's formatting.
 5. **Changed your mind?** Press `Alt+Shift+U` (`Cmd+Shift+U` on Mac) to undo the last insert.
