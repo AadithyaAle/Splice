@@ -5,7 +5,6 @@ import { MOCK_MODE } from "@shared/constants";
 import type { Action, RequestOf, ResponseOf } from "@shared/messages";
 import type { MessageResponse } from "@shared/types";
 import { mockSend } from "../../mock/mockBus";
-import { CREATE_DOC, type CreateDocReq, type CreateDocRes } from "../../pending/createDoc";
 
 const TIMEOUT_MS = 90_000;
 
@@ -21,11 +20,6 @@ export async function sendMessage<A extends Action>(action: A, payload: RequestO
   return res.data as ResponseOf<A>;
 }
 
-/** TEMPORARY: CREATE_DOC isn't in messages.ts yet (see ../../pending/createDoc.ts). */
-export function createDoc(req: CreateDocReq): Promise<CreateDocRes> {
-  return sendMessage(CREATE_DOC as unknown as Action, req as never) as unknown as Promise<CreateDocRes>;
-}
-
 export function useMessageBus() {
-  return useMemo(() => ({ send: sendMessage, createDoc }), []);
+  return useMemo(() => ({ send: sendMessage }), []);
 }

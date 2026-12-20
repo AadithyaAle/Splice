@@ -5,7 +5,7 @@ import type { InsertResult, MessageResponse } from "@shared/types";
 import { captureFromTab } from "./capture/captureFromTab";
 import { writeLastCapture } from "./capture/captureState";
 import { writeLastUndo } from "./capture/undoState";
-import { friendlyError, isCreateDoc, isRoutable, route, routeCreateDoc } from "./router";
+import { friendlyError, isRoutable, route } from "./router";
 
 chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(console.error);
 
@@ -87,14 +87,6 @@ chrome.runtime.onMessage.addListener((message: BusMessage, _sender, sendResponse
         : { requestId: message.requestId, ok: false, error: state.message });
     })().catch(fail);
     return true; // async response
-  }
-
-  if (isCreateDoc(message?.action)) {
-    console.info("[splice] route CREATE_DOC");
-    routeCreateDoc(message.payload as never)
-      .then((data) => reply({ requestId: message.requestId, ok: true, data }))
-      .catch((e) => { console.warn("[splice] CREATE_DOC failed:", e); fail(e); });
-    return true;
   }
 
   if (isRoutable(message?.action)) {

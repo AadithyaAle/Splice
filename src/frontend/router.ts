@@ -5,22 +5,11 @@ import * as backend from "@backend/index";
 import { MOCK_MODE } from "@shared/constants";
 import type { Action, RequestOf, ResponseOf } from "@shared/messages";
 import type { DocKind } from "@shared/types";
-import { mockCreateDoc, mockSend } from "./mock/mockBus";
-import { CREATE_DOC, type CreateDocReq, type CreateDocRes } from "./pending/createDoc";
+import { mockSend } from "./mock/mockBus";
 
 type Handlers = { [A in Exclude<Action, "CAPTURE_SNIPPET">]: (req: RequestOf<A>) => Promise<ResponseOf<A>> };
 
-// setPin / setCitationToggle land with the backend's phase 4 (branch-backend). Until that is
-// merged into main, these calls fail with a clear message instead of a type error.
-type StorageApi = typeof backend.storage & {
-  setPin?: (docId: string, pinned: boolean) => Promise<string[]>;
-  setCitationToggle?: (enabled: boolean) => Promise<boolean>;
-};
-const storage = backend.storage as StorageApi;
-function need<T>(fn: T | undefined, name: string): T {
-  if (!fn) throw new Error(`Backend ${name} isn't available yet.`);
-  return fn;
-}
+const storage = backend.storage;
 
 // PARSE_DOC only carries a docId, so remember each doc's kind from LIST_DOCS.
 // Kept in storage.session because the service worker can be stopped between messages.
@@ -66,7 +55,11 @@ const real: Handlers = {
     await rememberKinds(docs);
     return docs;
   }),
-  CREATE_DOC: (req) => routeCreateDoc(req),
+  CREATE_DOC: withSignIn(async ({ title, kind }) => {
+    const doc = await backend.createDoc(title, kind);
+    await rememberKinds([doc]);
+    return doc;
+  }),
   RANK_DOCS: ({ snippet, docs }) => ai.rankDocs(snippet, docs),
   PARSE_DOC: withSignIn(async ({ docId }) => {
     const raw = (await kindOf(docId)) === "sheet" ? await backend.readSheet(docId) : await backend.readDoc(docId);
@@ -77,9 +70,9 @@ const real: Handlers = {
   INSERT: withSignIn(({ plan }) => (plan.kind === "sheet" ? backend.writeSheet(plan) : backend.writeDoc(plan))),
   UNDO_LAST: withSignIn(() => backend.undoLast()),
   GET_PINS: () => storage.getPins(),
-  SET_PIN: ({ docId, pinned }) => need(storage.setPin, "setPin")(docId, pinned),
+  SET_PIN: ({ docId, pinned }) => storage.setPin(docId, pinned),
   GET_CITATION_TOGGLE: () => storage.getCitationToggle(),
-  SET_CITATION_TOGGLE: ({ enabled }) => need(storage.setCitationToggle, "setCitationToggle")(enabled),
+  SET_CITATION_TOGGLE: ({ enabled }) => storage.setCitationToggle(enabled),
 };
 
 export function route<A extends Exclude<Action, "CAPTURE_SNIPPET">>(action: A, req: RequestOf<A>): Promise<ResponseOf<A>> {
@@ -91,17 +84,4 @@ export function route<A extends Exclude<Action, "CAPTURE_SNIPPET">>(action: A, r
 
 export function isRoutable(action: unknown): action is Exclude<Action, "CAPTURE_SNIPPET"> {
   return typeof action === "string" && action in real;
-}
-
-/** TEMPORARY: CREATE_DOC until it is in messages.ts and backend.createDoc exists on main. */
-type BackendWithCreate = typeof backend & { createDoc?: (title: string, kind: DocKind) => Promise<CreateDocRes> };
-export function isCreateDoc(action: unknown): boolean {
-  return action === CREATE_DOC;
-}
-export async function routeCreateDoc(req: CreateDocReq): Promise<CreateDocRes> {
-  if (MOCK_MODE) return mockCreateDoc(req);
-  const create = need((backend as BackendWithCreate).createDoc, "createDoc");
-  const doc = await withSignIn(() => create(req.title, req.kind))(undefined);
-  await rememberKinds([doc]);
-  return doc;
 }
