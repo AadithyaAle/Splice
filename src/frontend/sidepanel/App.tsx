@@ -71,12 +71,13 @@ export type FlowState = "idle" | "captured" | "choosing" | "preview" | "inserted
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export default function App() {
-  const { send } = useMessageBus();
+  const { send, createDoc } = useMessageBus();
   const [state, setState] = useState<FlowState>("idle");
   const [loadingText, setLoadingText] = useState("");
   const [error, setError] = useState<{ text: string; retry?: () => void } | null>(null);
   const [capture, setCapture] = useState<CaptureState | null>(null);
   const [docs, setDocs] = useState<RankedDoc[]>([]);
+  const [listed, setListed] = useState(false); // the doc list has loaded for this capture
   const [parsed, setParsed] = useState<ParsedDoc | null>(null);
   const [duplicate, setDuplicate] = useState<DuplicateResult | null>(null);
   const [plan, setPlan] = useState<PlacementPlan | null>(null);
@@ -109,6 +110,7 @@ export default function App() {
       const ranked = await send("RANK_DOCS", { snippet: s, docs: list });
       if (my !== run.current) return;
       setDocs(ranked);
+      setListed(true);
       setState("choosing");
     } catch (e) {
       if (my === run.current) fail(`Couldn't load your Docs and Sheets. ${errMsg(e)}`, () => loadDocs(s));
@@ -117,7 +119,7 @@ export default function App() {
 
   // New capture → reset the flow and start ranking.
   useEffect(() => {
-    setPlan(null); setParsed(null); setDuplicate(null); setError(null);
+    setPlan(null); setParsed(null); setDuplicate(null); setError(null); setListed(false);
     if (!capture) { setState("idle"); return; }
     if (!capture.ok) { run.current++; setState("idle"); return; }
     void loadDocs(capture.snippet);
@@ -143,6 +145,20 @@ export default function App() {
       setState("preview");
     } catch (e) {
       if (my === run.current) fail(`Couldn't prepare the preview. ${errMsg(e)}`, () => pickDoc(d));
+    }
+  };
+
+  const createAndPick = async (title: string) => {
+    const my = ++run.current;
+    loading(`Creating “${title}”…`);
+    try {
+      const doc = await createDoc({ title, kind: "doc" });
+      if (my !== run.current) return;
+      const ranked: RankedDoc = { ...doc, score: 1, reason: "New doc" };
+      setDocs((all) => [ranked, ...all.filter((d) => d.docId !== doc.docId)]);
+      await pickDoc(ranked);
+    } catch (e) {
+      if (my === run.current) fail(`Couldn't create the doc. ${errMsg(e)}`, () => createAndPick(title));
     }
   };
 
@@ -208,7 +224,7 @@ export default function App() {
   }), [showToast]);
 
   const backToDocs = () => { run.current++; setBusy(false); setPlan(null); setParsed(null); setPicked(null); setDuplicate(null); setError(null); setState("choosing"); };
-  const canGoBack = docs.length > 0 && (state === "preview" || state === "inserted" || state === "undone" || state === "error" || (state === "loading" && !!snippet));
+  const canGoBack = listed && (state === "preview" || state === "inserted" || state === "undone" || state === "error" || (state === "loading" && !!snippet));
   const useSample = async () => setCapture(await (async () => {
     const s = await send("CAPTURE_SNIPPET", {});
     const st: CaptureState = { ok: true, snippet: s, truncated: false, at: new Date().toISOString() };
@@ -253,7 +269,7 @@ export default function App() {
         {state === "choosing" && (
           <>
             <h2 className="font-medium text-gray-900">Where should it go?</h2>
-            <DocList docs={docs} onPick={pickDoc} onTogglePin={togglePin} />
+            <DocList docs={docs} onPick={pickDoc} onTogglePin={togglePin} onCreate={createAndPick} suggestedTitle={snippet?.pageTitle ? `Notes: ${snippet.pageTitle}`.slice(0, 120) : "Splice notes"} />
           </>
         )}
 
